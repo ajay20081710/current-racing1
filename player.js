@@ -48,30 +48,30 @@
     bobOffset: 0,
   };
 
-  // Movement & physics tuning parameters
+  // Movement & physics tuning parameters (balanced for crisp steering & fair current play)
   const PHYSICS = {
-    maxSpeed: 295,
-    boostMultiplier: 1.44,
-    limpMultiplier: 0.55,
-    reverseMaxSpeed: 105,
-    accelRate: 265,
-    brakeRate: 310,
-    reverseAccel: 170,
-    dragWater: 1.45,
-    dragLateralNormal: 5.8,
-    dragLateralDrift: 1.85,
-    turnRate: 2.85,
-    driftTurnBonus: 1.32,
-    driftMinSpeed: 55,
-    driftChargeRate: 12, // % / sec
-    laneChargeRate: 15, // % / sec
-    boostDrainRate: 30, // % / sec
-    boostMinCurrent: 15,
-    padChargeInstant: 20,
-    wallBounce: 0.42,
-    wallCurrentDrain: 6,
-    currentInfluence: 1.0, // full water-relative drift & boost influence
-    currentResponse: 8.5, // exponential blend rate when entering/exiting zones
+    maxSpeed: 315,
+    boostMultiplier: 1.48,
+    limpMultiplier: 0.62,
+    reverseMaxSpeed: 115,
+    accelRate: 315,
+    brakeRate: 360,
+    reverseAccel: 190,
+    dragWater: 1.38,
+    dragLateralNormal: 6.4,
+    dragLateralDrift: 2.15,
+    turnRate: 3.15,
+    driftTurnBonus: 1.34,
+    driftMinSpeed: 50,
+    driftChargeRate: 14, // % / sec
+    laneChargeRate: 16, // % / sec
+    boostDrainRate: 24, // % / sec
+    boostMinCurrent: 12,
+    padChargeInstant: 22,
+    wallBounce: 0.36,
+    wallCurrentDrain: 4,
+    currentInfluence: 0.92, // fair water-relative drift & boost influence
+    currentResponse: 9.0, // smooth exponential blend rate when entering/exiting zones
   };
 
   function cloneSprite(overrides = {}) {
