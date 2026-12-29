@@ -2276,6 +2276,12 @@
         checkpointSystem.update(dt, player, elapsed, currentField, optimalRoute, collisionsFx, (evt) => {
           if (evt && evt.type === "finish") {
             gameState = "won";
+            if (collisionsFx && player) {
+              collisionsFx.spawnBurst(player.x, player.y, { count: 28, color: "#ffd56b", colorAlt: "#4cff9f", speedMin: 90, speedMax: 260, kind: "spark" });
+              collisionsFx.spawnBurst(player.x, player.y, { count: 20, color: "#00f0ff", colorAlt: "#ffffff", speedMin: 70, speedMax: 220, kind: "splash" });
+              collisionsFx.spawnRing(player.x, player.y, "#ffd56b", 120, 4.0);
+              collisionsFx.addFlash("#4cff9f", 0.28);
+            }
             if (player) player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
             if (onStateChange) onStateChange({ running, paused, gameState, level: cfg });
           }
@@ -2294,6 +2300,12 @@
       if (gameState === "playing" && elapsed >= limit) {
         elapsed = limit;
         gameState = "lost";
+        if (collisionsFx && player) {
+          collisionsFx.spawnBurst(player.x, player.y, { count: 24, color: "#ff4d6d", colorAlt: "#ffb300", speedMin: 80, speedMax: 230, kind: "electric" });
+          collisionsFx.spawnRing(player.x, player.y, "#ff4d6d", 110, 4.0);
+          collisionsFx.addShake(10, 0.45);
+          collisionsFx.addFlash("#ff4d6d", 0.42);
+        }
         if (player) player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
         if (onGameEvent) {
           onGameEvent({

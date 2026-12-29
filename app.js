@@ -158,6 +158,9 @@
   let selectedLevel = 1;
   let soundEnabled = true;
   let audioCtx = null;
+  let waterNoiseNode = null;
+  let waterFilterNode = null;
+  let waterGainNode = null;
 
   // UI elements
   const mainScreen = document.getElementById("mainScreen");
@@ -498,8 +501,64 @@
     }
   }
 
+  // Continuous synthesized water movement sound scaled by boat speed
+  function ensureWaterAudio() {
+    if (!soundEnabled) return false;
+    try {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return false;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      if (!waterNoiseNode) {
+        const bufferSize = audioCtx.sampleRate * 2;
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) data[i] = Math.random() * 2 - 1;
+        waterNoiseNode = audioCtx.createBufferSource();
+        waterNoiseNode.buffer = buffer;
+        waterNoiseNode.loop = true;
+
+        waterFilterNode = audioCtx.createBiquadFilter();
+        waterFilterNode.type = "bandpass";
+        waterFilterNode.frequency.value = 340;
+        waterFilterNode.Q.value = 0.85;
+
+        waterGainNode = audioCtx.createGain();
+        waterGainNode.gain.value = 0.0001;
+
+        waterNoiseNode.connect(waterFilterNode);
+        waterFilterNode.connect(waterGainNode);
+        waterGainNode.connect(audioCtx.destination);
+        waterNoiseNode.start();
+      }
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  function updateWaterAudio(snap) {
+    if (!waterGainNode || !audioCtx) {
+      if (soundEnabled && snap && snap.gameState === "playing" && snap.boat && snap.boat.speedKnots > 3) {
+        ensureWaterAudio();
+      }
+      return;
+    }
+    const active = soundEnabled && inGameScreen && snap && snap.gameState === "playing" && !snap.paused;
+    const speedRatio = snap && snap.boat ? Math.min(1, snap.boat.speedKnots / 75) : 0;
+    const driftBoost = snap && snap.boat && snap.boat.drifting ? 0.015 : 0;
+    const targetGain = active ? 0.004 + speedRatio * 0.028 + driftBoost : 0.0001;
+    const targetFreq = 260 + speedRatio * 780 + (snap && snap.boat && snap.boat.boosting ? 260 : 0);
+    const now = audioCtx.currentTime;
+    waterGainNode.gain.setTargetAtTime(targetGain, now, 0.08);
+    waterFilterNode.frequency.setTargetAtTime(targetFreq, now, 0.08);
+  }
+
   function updateHudFromTelemetry(snap) {
     if (!snap) return;
+    updateWaterAudio(snap);
     const cfg = window.WaterArena && window.WaterArena.CONFIGS ? window.WaterArena.CONFIGS[snap.levelId] : null;
     const limit = (cfg && cfg.timeLimit) || 90;
     const remaining = Math.max(0, limit - (snap.elapsed || 0));
