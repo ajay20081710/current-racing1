@@ -422,6 +422,21 @@ body {
   background: var(--amber-soft);
 }
 
+.level-badge--l3 {
+  color: #ff6b86;
+  background: rgba(255, 77, 109, 0.16);
+}
+
+.level-medal--l3 {
+  color: #ff8fa3;
+}
+
+.level-card[data-level="3"].is-selected {
+  border-color: var(--danger);
+  background: linear-gradient(145deg, rgba(255, 77, 109, 0.14), rgba(7, 13, 25, 0.88));
+  box-shadow: 0 0 0 1px rgba(255, 77, 109, 0.25), 0 12px 30px rgba(255, 77, 109, 0.14);
+}
+
 .level-badge--tut {
   color: var(--lime);
   background: rgba(76, 255, 159, 0.16);

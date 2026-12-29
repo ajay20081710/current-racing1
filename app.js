@@ -114,6 +114,45 @@
       liveLane: { start: 0.24, end: 0.38 },
       arcGates: [0.06, 0.44, 0.66],
     },
+    3: {
+      id: 3,
+      badge: "LEVEL 03 · EXPERT GAUNTLET",
+      name: "Maelstrom Spillway",
+      previewLabel: "MAELSTROM SPILLWAY",
+      playLabel: "PLAY LEVEL 3",
+      desc: "Narrow storm basin with reversing cross-shears, twin vortices, 4 arc gates, and 4 fast AI hydro-crafts.",
+      par: { gold: "88s", silver: "100s", bronze: "115s" },
+      theme: {
+        bgTop: "#141038",
+        bgBottom: "#060618",
+        grid: "rgba(255, 77, 109, 0.08)",
+        road: "#18244f",
+        roadEdge: "#ff4d6d",
+        accent: "#ff4d6d",
+        accentAlt: "#c084fc",
+        currentGlow: "rgba(192, 132, 252, 0.55)",
+        racers: ["#ff4d6d", "#00f0ff", "#ffb300", "#c084fc", "#4cff9f"],
+      },
+      points: [
+        [0.34, 0.20],
+        [0.52, 0.28],
+        [0.68, 0.16],
+        [0.86, 0.26],
+        [0.90, 0.44],
+        [0.78, 0.56],
+        [0.88, 0.74],
+        [0.70, 0.87],
+        [0.54, 0.72],
+        [0.38, 0.85],
+        [0.24, 0.66],
+        [0.32, 0.46],
+        [0.20, 0.30],
+      ],
+      trackWidth: 48,
+      chargePads: [0.19, 0.51, 0.81],
+      liveLane: { start: 0.23, end: 0.36 },
+      arcGates: [0.09, 0.39, 0.64, 0.89],
+    },
   };
 
   let selectedLevel = 1;
@@ -332,7 +371,7 @@
     }
 
     if (resNextBtn) {
-      resNextBtn.textContent = res.levelId < 2 ? `NEXT: LEVEL ${res.levelId + 1} →` : "PLAY TUTORIAL";
+      resNextBtn.textContent = res.levelId < 3 ? `NEXT: LEVEL ${res.levelId + 1} →` : "PLAY TUTORIAL";
     }
     resultsOverlay.classList.remove("hidden");
     persistProgress(res);
@@ -751,7 +790,7 @@
 
   if (resNextBtn) {
     resNextBtn.addEventListener("click", () => {
-      const nextId = selectedLevel < 2 ? selectedLevel + 1 : 0;
+      const nextId = selectedLevel < 3 ? selectedLevel + 1 : 0;
       hideResultsOverlay();
       selectLevel(nextId, true);
       if (window.WaterArena) {
@@ -851,14 +890,14 @@
           const on = window.WaterArena.toggleTutorial();
           playUiTone(on ? 540 : 340, 0.05, "sine", 0.035);
         }
-      } else if (e.key === "0" || e.key.toLowerCase() === "t" || e.key === "1" || e.key === "2") {
+      } else if (e.key === "0" || e.key.toLowerCase() === "t" || e.key === "1" || e.key === "2" || e.key === "3") {
         const id = e.key === "0" || e.key.toLowerCase() === "t" ? 0 : Number(e.key);
         selectLevel(id, true);
         if (window.WaterArena) {
           window.WaterArena.setLevel(id);
           syncArenaHUD(id);
         }
-        playUiTone(id === 0 ? 580 : id === 1 ? 520 : 420, 0.07, "triangle", 0.05);
+        playUiTone(id === 0 ? 580 : id === 1 ? 520 : id === 2 ? 420 : 340, 0.07, "triangle", 0.05);
       }
       return;
     }
@@ -872,6 +911,7 @@
     if (e.key === "0" || e.key.toLowerCase() === "t") selectLevel(0);
     if (e.key === "1") selectLevel(1);
     if (e.key === "2") selectLevel(2);
+    if (e.key === "3") selectLevel(3);
     if (e.key === "Enter") {
       if (document.activeElement === document.body) playBtn.click();
     }
