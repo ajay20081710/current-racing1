@@ -169,6 +169,29 @@
   const tutorialCompleteActions = document.getElementById("tutorialCompleteActions");
   const tutorialNextLevelBtn = document.getElementById("tutorialNextLevelBtn");
   const tutorialKeepPracticingBtn = document.getElementById("tutorialKeepPracticingBtn");
+  const resultsOverlay = document.getElementById("resultsOverlay");
+  const resultsLevelLabel = document.getElementById("resultsLevelLabel");
+  const resultsTitle = document.getElementById("resultsTitle");
+  const resultsMedal = document.getElementById("resultsMedal");
+  const resTime = document.getElementById("resTime");
+  const resBestLap = document.getElementById("resBestLap");
+  const resTotalScore = document.getElementById("resTotalScore");
+  const resRouteLabel = document.getElementById("resRouteLabel");
+  const resRoutePct = document.getElementById("resRoutePct");
+  const resRouteFill = document.getElementById("resRouteFill");
+  const resTailwind = document.getElementById("resTailwind");
+  const resCrossflow = document.getElementById("resCrossflow");
+  const resBackflow = document.getElementById("resBackflow");
+  const resHits = document.getElementById("resHits");
+  const resBdCp = document.getElementById("resBdCp");
+  const resBdLap = document.getElementById("resBdLap");
+  const resBdRoute = document.getElementById("resBdRoute");
+  const resBdTime = document.getElementById("resBdTime");
+  const resBdClean = document.getElementById("resBdClean");
+  const resCpPills = document.getElementById("resCpPills");
+  const resNextBtn = document.getElementById("resNextBtn");
+  const resReplayBtn = document.getElementById("resReplayBtn");
+  const resMenuBtn = document.getElementById("resMenuBtn");
   const arenaSwitchBtns = Array.from(document.querySelectorAll(".switch-btn"));
 
   const canvas = document.getElementById("bgCanvas");
@@ -237,9 +260,88 @@
     pauseLabel.textContent = isPaused ? "RESUME" : "PAUSE";
   }
 
+  function hideResultsOverlay() {
+    if (resultsOverlay) resultsOverlay.classList.add("hidden");
+  }
+
+  function persistProgress(res) {
+    if (!res) return;
+    try {
+      const saved = JSON.parse(localStorage.getItem("currentRacingProgress") || "{}");
+      saved.levelRecords = saved.levelRecords || {};
+      const key = String(res.levelId);
+      const prev = saved.levelRecords[key] || {};
+      const rank = { CLEAR: 0, BRONZE: 1, SILVER: 2, GOLD: 3 };
+      const bestMedal = (rank[res.medal] || 0) >= (rank[prev.medal] || 0) ? res.medal : prev.medal;
+      const bestTime = prev.bestTime ? Math.min(prev.bestTime, res.finishTime) : res.finishTime;
+      const bestScore = prev.bestScore ? Math.max(prev.bestScore, res.breakdown.totalScore) : res.breakdown.totalScore;
+      saved.levelRecords[key] = { medal: bestMedal, bestTime, bestScore };
+
+      // Count total medals earned across all levels (1 medal for bronze/silver/gold)
+      const medalSum = Object.values(saved.levelRecords).reduce((acc, rec) => {
+        if (rec.medal === "GOLD") return acc + 3;
+        if (rec.medal === "SILVER") return acc + 2;
+        if (rec.medal === "BRONZE") return acc + 1;
+        return acc;
+      }, 0);
+      saved.medals = Math.min(6, medalSum);
+      const allTimes = Object.values(saved.levelRecords).map((r) => r.bestTime).filter(Boolean);
+      if (allTimes.length) {
+        saved.bestTime = formatTimer(Math.min(...allTimes));
+      }
+      localStorage.setItem("currentRacingProgress", JSON.stringify(saved));
+      if (medalCountEl) medalCountEl.textContent = `${saved.medals} / 6`;
+      if (bestTimeEl && saved.bestTime) bestTimeEl.textContent = saved.bestTime;
+    } catch {
+      // Ignore storage errors
+    }
+  }
+
+  function showResultsOverlay(res) {
+    if (!resultsOverlay || !res) return;
+    if (resultsLevelLabel) resultsLevelLabel.textContent = res.levelId === 0 ? "TUTORIAL COMPLETE" : `LEVEL 0${res.levelId} COMPLETE`;
+    if (resultsTitle) resultsTitle.textContent = res.levelName;
+    if (resultsMedal) {
+      resultsMedal.textContent = res.medal;
+      resultsMedal.className = `results-medal is-${res.medal.toLowerCase()}`;
+    }
+    if (resTime) resTime.textContent = formatTimer(res.finishTime);
+    if (resBestLap) resBestLap.textContent = res.bestLapTime ? `${res.bestLapTime.toFixed(1)}s` : "--";
+    if (resTotalScore) resTotalScore.textContent = String(res.breakdown.totalScore);
+    if (resRouteLabel) resRouteLabel.textContent = res.routeLabel;
+    if (resRoutePct) resRoutePct.textContent = `${res.routeAccuracyPct}%`;
+    if (resRouteFill) resRouteFill.style.width = `${res.routeAccuracyPct}%`;
+    if (resTailwind) resTailwind.textContent = `${res.tailwindTime.toFixed(1)}s`;
+    if (resCrossflow) resCrossflow.textContent = `${res.crossflowTime.toFixed(1)}s`;
+    if (resBackflow) resBackflow.textContent = `${res.backflowTime.toFixed(1)}s`;
+    if (resHits) resHits.textContent = String(res.collisionCount);
+    if (resBdCp) resBdCp.textContent = `+${res.breakdown.checkpointScore}`;
+    if (resBdLap) resBdLap.textContent = `+${res.breakdown.lapScore}`;
+    if (resBdRoute) resBdRoute.textContent = `+${res.breakdown.routeBonus}`;
+    if (resBdTime) resBdTime.textContent = `+${res.breakdown.timeBonus}`;
+    if (resBdClean) resBdClean.textContent = `+${res.breakdown.cleanBonus}`;
+
+    if (resCpPills) {
+      resCpPills.innerHTML = "";
+      (res.gateChoices || []).forEach((gc) => {
+        const pill = document.createElement("span");
+        pill.className = `cp-choice-pill ${gc.wasOptimal ? "is-opt" : ""}`;
+        pill.textContent = `L${gc.lap}·CP${gc.number} ${gc.label}`;
+        resCpPills.appendChild(pill);
+      });
+    }
+
+    if (resNextBtn) {
+      resNextBtn.textContent = res.levelId < 2 ? `NEXT: LEVEL ${res.levelId + 1} →` : "PLAY TUTORIAL";
+    }
+    resultsOverlay.classList.remove("hidden");
+    persistProgress(res);
+  }
+
   function openGameScreen(levelId) {
     if (!window.WaterArena) return;
     closeAllModals();
+    hideResultsOverlay();
     selectLevel(levelId, true);
     inGameScreen = true;
     mainScreen.classList.add("hidden");
@@ -442,6 +544,7 @@
       setTimeout(() => playUiTone(659, 0.11, "triangle", 0.07), 90);
       setTimeout(() => playUiTone(784, 0.11, "triangle", 0.07), 180);
       setTimeout(() => playUiTone(1046, 0.25, "sine", 0.075), 270);
+      if (evt.results) showResultsOverlay(evt.results);
     } else if (evt.type === "chargePad") {
       playUiTone(640, 0.08, "sine", 0.05);
     } else if (evt.type === "respawn") {
@@ -636,12 +739,41 @@
 
   if (tutorialNextLevelBtn) {
     tutorialNextLevelBtn.addEventListener("click", () => {
+      hideResultsOverlay();
       selectLevel(1, true);
       if (window.WaterArena) {
         window.WaterArena.setLevel(1);
         syncArenaHUD(1);
       }
       playUiTone(660, 0.09, "triangle", 0.055);
+    });
+  }
+
+  if (resNextBtn) {
+    resNextBtn.addEventListener("click", () => {
+      const nextId = selectedLevel < 2 ? selectedLevel + 1 : 0;
+      hideResultsOverlay();
+      selectLevel(nextId, true);
+      if (window.WaterArena) {
+        window.WaterArena.setLevel(nextId);
+        syncArenaHUD(nextId);
+      }
+      playUiTone(660, 0.09, "triangle", 0.055);
+    });
+  }
+
+  if (resReplayBtn) {
+    resReplayBtn.addEventListener("click", () => {
+      hideResultsOverlay();
+      if (window.WaterArena) window.WaterArena.fullRestart();
+      playUiTone(560, 0.08, "triangle", 0.05);
+    });
+  }
+
+  if (resMenuBtn) {
+    resMenuBtn.addEventListener("click", () => {
+      hideResultsOverlay();
+      returnToMenu();
     });
   }
 

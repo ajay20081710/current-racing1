@@ -282,6 +282,70 @@
             </div>
           </div>
         </div>
+
+        <!-- Level Completion Results Overlay -->
+        <div class="results-overlay hidden" id="resultsOverlay" role="dialog" aria-modal="true" aria-labelledby="resultsTitle">
+          <div class="results-card">
+            <div class="results-header">
+              <div>
+                <p class="modal-kicker" id="resultsLevelLabel">LEVEL COMPLETE</p>
+                <h3 class="results-title" id="resultsTitle">Capacitor Lagoon</h3>
+              </div>
+              <div class="results-medal" id="resultsMedal">GOLD</div>
+            </div>
+
+            <div class="results-summary-grid">
+              <div class="result-stat">
+                <span>FINISH TIME</span>
+                <strong id="resTime">00:00.0</strong>
+              </div>
+              <div class="result-stat">
+                <span>BEST LAP</span>
+                <strong id="resBestLap">0.0s</strong>
+              </div>
+              <div class="result-stat">
+                <span>TOTAL SCORE</span>
+                <strong id="resTotalScore">0</strong>
+              </div>
+              <div class="result-stat">
+                <span>ROUTE CHOICE</span>
+                <strong id="resRouteLabel">OPTIMAL ROUTE</strong>
+              </div>
+            </div>
+
+            <div class="results-route-bar">
+              <div class="results-route-bar__top">
+                <span>OPTIMAL ROUTE MATCH</span>
+                <strong id="resRoutePct">0%</strong>
+              </div>
+              <div class="results-route-track">
+                <div class="results-route-fill" id="resRouteFill" style="width: 0%"></div>
+              </div>
+              <div class="results-chips">
+                <span class="r-chip r-chip--good">TAILWIND <strong id="resTailwind">0.0s</strong></span>
+                <span class="r-chip r-chip--warn">CROSSFLOW <strong id="resCrossflow">0.0s</strong></span>
+                <span class="r-chip r-chip--bad">BACKFLOW <strong id="resBackflow">0.0s</strong></span>
+                <span class="r-chip">HITS <strong id="resHits">0</strong></span>
+              </div>
+            </div>
+
+            <div class="results-breakdown">
+              <div class="bd-row"><span>Checkpoints &amp; Streak</span><strong id="resBdCp">0</strong></div>
+              <div class="bd-row"><span>Lap Completion</span><strong id="resBdLap">0</strong></div>
+              <div class="bd-row"><span>Route Efficiency Bonus</span><strong id="resBdRoute">0</strong></div>
+              <div class="bd-row"><span>Time / Medal Bonus</span><strong id="resBdTime">0</strong></div>
+              <div class="bd-row"><span>Clean Racing Bonus</span><strong id="resBdClean">0</strong></div>
+            </div>
+
+            <div class="results-cp-pills" id="resCpPills"></div>
+
+            <div class="results-actions">
+              <button class="btn btn--primary btn--compact" id="resNextBtn" type="button">NEXT LEVEL →</button>
+              <button class="btn btn--secondary btn--compact" id="resReplayBtn" type="button">RACE AGAIN</button>
+              <button class="btn btn--secondary btn--compact" id="resMenuBtn" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
 

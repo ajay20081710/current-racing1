@@ -148,7 +148,94 @@
       prevPos: null,
       banner: null,
       lastEvent: null,
+      // Route selection & scoring analytics
+      routeSamples: 0,
+      optimalSamples: 0,
+      tailwindTime: 0,
+      crossflowTime: 0,
+      backflowTime: 0,
+      collisionCount: 0,
+      arcHitCount: 0,
+      checkpointScore: 0,
+      lapScore: 0,
+      gateChoices: [],
+      results: null,
     };
+
+    function parseParSeconds(val, fallback) {
+      if (typeof val === "number") return val;
+      const n = parseFloat(String(val || "").replace(/[^\d.]/g, ""));
+      return Number.isFinite(n) ? n : fallback;
+    }
+
+    function recordCollision(kind) {
+      if (state.raceComplete) return;
+      state.collisionCount++;
+      if (kind === "arc") state.arcHitCount++;
+    }
+
+    function computeResults(finishTime) {
+      const par = cfg.par || { gold: "65s", silver: "75s", bronze: "90s" };
+      const goldSec = parseParSeconds(par.gold, 65);
+      const silverSec = parseParSeconds(par.silver, 75);
+      const bronzeSec = parseParSeconds(par.bronze, 90);
+
+      let medal = "CLEAR";
+      let timeBonus = 250;
+      if (finishTime <= goldSec) {
+        medal = "GOLD";
+        timeBonus = 1500;
+      } else if (finishTime <= silverSec) {
+        medal = "SILVER";
+        timeBonus = 1000;
+      } else if (finishTime <= bronzeSec) {
+        medal = "BRONZE";
+        timeBonus = 600;
+      }
+
+      const routeAccuracyPct =
+        state.routeSamples > 0 ? Math.round((state.optimalSamples / state.routeSamples) * 100) : 0;
+
+      let routeLabel = "BALANCED LINE";
+      if (routeAccuracyPct >= 62 || state.optimalHits >= Math.ceil(gates.length * 0.6)) {
+        routeLabel = "OPTIMAL ROUTE";
+      } else if (routeAccuracyPct < 30) {
+        routeLabel = "OFF-LINE";
+      }
+
+      const routeBonus = Math.round(routeAccuracyPct * 12);
+      const cleanBonus = Math.max(0, 800 - state.collisionCount * 100 - state.arcHitCount * 200);
+      const totalScore = state.checkpointScore + state.lapScore + routeBonus + timeBonus + cleanBonus;
+      state.score = totalScore;
+
+      return {
+        levelId,
+        levelName: cfg.name || `Level ${levelId}`,
+        finishTime: Number(finishTime.toFixed(2)),
+        bestLapTime: state.bestLapTime,
+        lapTimes: state.lapTimes.slice(),
+        medal,
+        par: { gold: goldSec, silver: silverSec, bronze: bronzeSec },
+        routeLabel,
+        routeAccuracyPct,
+        optimalHits: state.optimalHits,
+        totalCheckpointsPassed: state.totalCheckpointsPassed,
+        tailwindTime: Number(state.tailwindTime.toFixed(1)),
+        crossflowTime: Number(state.crossflowTime.toFixed(1)),
+        backflowTime: Number(state.backflowTime.toFixed(1)),
+        collisionCount: state.collisionCount,
+        arcHitCount: state.arcHitCount,
+        gateChoices: state.gateChoices.slice(),
+        breakdown: {
+          checkpointScore: state.checkpointScore,
+          lapScore: state.lapScore,
+          routeBonus,
+          timeBonus,
+          cleanBonus,
+          totalScore,
+        },
+      };
+    }
 
     function refreshOptimalTargets(route) {
       if (!route || !route.points || !route.points.length) return;
@@ -241,6 +328,21 @@
 
       updateProgressAndWrongWay(player, currentField);
 
+      // Sample player route choice & current usage while racing
+      if (!state.raceComplete && player.hasMoved) {
+        if (currentField && optimalRouteNow && typeof currentField.getRouteAlignment === "function") {
+          const align = currentField.getRouteAlignment(optimalRouteNow, player.x, player.y);
+          state.routeSamples++;
+          if (align.dist <= 26) state.optimalSamples++;
+        }
+        const flow = player.currentFlow;
+        if (flow) {
+          if (flow.zoneType === "tailwind" || flow.zoneType === "surge") state.tailwindTime += dt;
+          else if (flow.zoneType === "cross") state.crossflowTime += dt;
+          else if (flow.zoneType === "headwind") state.backflowTime += dt;
+        }
+      }
+
       if (!state.raceComplete && prev) {
         // 1. Check next ordered checkpoint gate
         if (!state.awaitingFinish) {
@@ -275,6 +377,18 @@
             player.speed = Math.hypot(player.vx, player.vy);
 
             state.score += scoreBonus;
+            state.checkpointScore += scoreBonus;
+
+            // Record route selection for this checkpoint
+            const latDiff = (player.x - gate.x) * gate.nx + (player.y - gate.y) * gate.ny;
+            const choiceLabel = isOptimal ? "OPTIMAL" : latDiff > 16 ? "OUTER" : latDiff < -16 ? "INNER" : "CENTER";
+            state.gateChoices.push({
+              lap: state.lap,
+              number: gate.number,
+              label: choiceLabel,
+              distFromOptimal: Math.round(distToOptimal),
+              wasOptimal: isOptimal,
+            });
 
             // Save latest checkpoint position (in-memory + localStorage)
             const saved = saveCheckpoint(gate, state.lap, elapsed, isOptimal);
@@ -333,6 +447,7 @@
             player.current = Math.min(100, player.current + 25);
             player.surgeTimer = Math.max(player.surgeTimer || 0, 1.15);
             player.pulseFlash = 1.0;
+            state.lapScore += 1000;
             state.score += 1000;
 
             if (fx) {
@@ -346,8 +461,20 @@
               state.finishTime = Number(elapsed.toFixed(2));
               state.overallProgress = 1;
               state.lapProgress = 1;
-              showBanner("RACE COMPLETE!", `TIME ${state.finishTime.toFixed(1)}s · SCORE ${state.score}`, "#ffd56b", 4.0);
-              state.lastEvent = { type: "finish", finishTime: state.finishTime, score: state.score, lapTimes: state.lapTimes };
+              state.results = computeResults(state.finishTime);
+              showBanner(
+                `RACE COMPLETE · ${state.results.medal}!`,
+                `TIME ${state.finishTime.toFixed(1)}s · SCORE ${state.results.breakdown.totalScore} · ${state.results.routeLabel}`,
+                "#ffd56b",
+                4.5
+              );
+              state.lastEvent = {
+                type: "finish",
+                finishTime: state.finishTime,
+                score: state.results.breakdown.totalScore,
+                lapTimes: state.lapTimes,
+                results: state.results,
+              };
             } else {
               state.lap++;
               state.checkpointsPassedLap = 0;
@@ -393,6 +520,17 @@
       state.wrongWay = false;
       state.banner = null;
       state.prevPos = null;
+      state.routeSamples = 0;
+      state.optimalSamples = 0;
+      state.tailwindTime = 0;
+      state.crossflowTime = 0;
+      state.backflowTime = 0;
+      state.collisionCount = 0;
+      state.arcHitCount = 0;
+      state.checkpointScore = 0;
+      state.lapScore = 0;
+      state.gateChoices = [];
+      state.results = null;
       for (const g of gates) {
         g.passedThisLap = false;
         g.passFlash = 0;
@@ -658,6 +796,9 @@
         finishTime: state.finishTime,
         raceComplete: state.raceComplete,
         wrongWay: state.wrongWay,
+        routeAccuracyPct:
+          state.routeSamples > 0 ? Math.round((state.optimalSamples / state.routeSamples) * 100) : 0,
+        results: state.results,
         latestCheckpoint: state.latestCheckpoint
           ? {
               number: state.latestCheckpoint.number,
@@ -683,6 +824,8 @@
       update,
       refreshOptimalTargets,
       resetRace,
+      recordCollision,
+      computeResults,
       getRespawnTarget,
       respawnPlayer,
       renderGates,

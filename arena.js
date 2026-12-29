@@ -1999,7 +1999,12 @@
           collisionsFx,
           obstacles,
           rivals,
-          onEvent: onGameEvent,
+          onEvent: (evt) => {
+            if (evt && evt.type === "collision" && checkpointSystem && typeof checkpointSystem.recordCollision === "function") {
+              checkpointSystem.recordCollision(evt.kind);
+            }
+            if (onGameEvent) onGameEvent(evt);
+          },
         });
       }
       if (checkpointSystem && player) {
