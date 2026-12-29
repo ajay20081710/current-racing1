@@ -6,6 +6,165 @@
   const CANVAS_HEIGHT = 720;
 
   const ARENA_CONFIGS = {
+    0: {
+      id: 0,
+      isTutorial: true,
+      name: "Breeze Cove",
+      subtitle: "BEGINNER ARENA · CURRENT TUTORIAL",
+      modeLabel: "TUTORIAL",
+      timeLimit: 120,
+      laps: 2,
+      trackWidth: 132,
+      par: { gold: "50s", silver: "65s", bronze: "90s" },
+      theme: {
+        isNight: false,
+        deepWater: "#0a6b8c",
+        midWater: "#1399ba",
+        shallowWater: "#42d4db",
+        raceLane: "#19a8c9",
+        raceLaneEdge: "#8ff2f2",
+        foam: "rgba(244, 254, 255, 0.8)",
+        caustic: "rgba(205, 252, 255, 0.16)",
+        sand: "#f0d8a3",
+        sandShadow: "#ccb078",
+        grass: "#49a864",
+        grassLight: "#69c47c",
+        concrete: "#e2e8f0",
+        concreteDark: "#94a3b8",
+        dock: "#9e6e46",
+        dockDark: "#6e4a2d",
+        accent: "#4cff9f",
+        accentWarm: "#ffd166",
+        buoyA: "#22d3ee",
+        buoyB: "#ffffff",
+        cloudTint: "rgba(6, 44, 62, 0.08)",
+        racers: [{ name: "ROOKIE-01", color: "#4cff9f", trim: "#ffffff" }],
+      },
+      // Wide, gentle, forgiving oval lagoon loop
+      points: [
+        [430, 165],
+        [660, 152],
+        [890, 168],
+        [1060, 252],
+        [1082, 392],
+        [980, 540],
+        [770, 582],
+        [520, 580],
+        [300, 540],
+        [196, 405],
+        [232, 245],
+      ],
+      startU: 0.02,
+      playerStart: { u: 0.002, laneOffset: 0, slot: 0 },
+      checkpoints: [0.16, 0.37, 0.62, 0.86],
+      chargePads: [0.14, 0.44, 0.91],
+      liveLane: { start: 0.19, end: 0.35 },
+      arcGates: [],
+      currents: {
+        ambient: { strength: 20, pulseAmp: 0.08, pulseFreq: 0.45 },
+        globalTide: { amp: 0.05, freq: 0.25, phase: 0 },
+        zones: [
+          {
+            id: "l0-tailwind",
+            name: "TAILWIND",
+            type: "tailwind",
+            start: 0.17,
+            end: 0.37,
+            latMin: -0.9,
+            latMax: 0.9,
+            angleOffset: 0,
+            strength: 92,
+            pulseAmp: 0.08,
+            pulseFreq: 0.65,
+            pulsePhase: 0.2,
+          },
+          {
+            id: "l0-cross",
+            name: "CROSSFLOW",
+            type: "cross",
+            start: 0.45,
+            end: 0.61,
+            latMin: -0.9,
+            latMax: 0.9,
+            angleOffset: -1.12,
+            strength: 62,
+            pulseAmp: 0.1,
+            pulseFreq: 0.6,
+            pulsePhase: 1.0,
+          },
+          {
+            id: "l0-backflow",
+            name: "BACKFLOW",
+            type: "headwind",
+            start: 0.68,
+            end: 0.88,
+            latMin: -0.95,
+            latMax: 0.05,
+            angleOffset: Math.PI,
+            strength: 68,
+            pulseAmp: 0.08,
+            pulseFreq: 0.55,
+            pulsePhase: 1.8,
+          },
+        ],
+      },
+      tutorialGuides: [
+        { u: 0.08, lat: 0, stepId: "drive", text: "HOLD W / ↑ TO DRIVE", color: "#00e5ff" },
+        { u: 0.26, lat: 0, stepId: "tailwind", text: "RIDE GREEN TAILWIND →", color: "#4cff9f" },
+        { u: 0.39, lat: 0, stepId: "drift", text: "SHIFT + STEER TO DRIFT", color: "#7cf9ff" },
+        { u: 0.53, lat: 0, stepId: "crossflow", text: "STEER INTO CROSSFLOW", color: "#ffb300" },
+        { u: 0.78, lat: 0.5, stepId: "backflow", text: "OUTER LANE · DODGE RED", color: "#ffd56b" },
+        { u: 0.94, lat: 0, stepId: "boost", text: "SPACE TO BOOST!", color: "#ffd56b" },
+      ],
+      islands: [
+        {
+          points: [
+            [400, 298],
+            [565, 276],
+            [750, 278],
+            [892, 314],
+            [912, 390],
+            [838, 452],
+            [670, 464],
+            [475, 450],
+            [365, 400],
+          ],
+          type: "tropical",
+        },
+      ],
+      palms: [
+        [455, 355, 1.0],
+        [520, 326, 0.9],
+        [752, 344, 1.02],
+        [828, 376, 1.06],
+        [74, 92, 1.02],
+        [124, 62, 0.88],
+        [70, 608, 1.04],
+        [1216, 224, 0.96],
+        [1190, 634, 1.04],
+        [980, 62, 0.85],
+      ],
+      rocks: [
+        [82, 215, 20],
+        [1210, 145, 22],
+        [1212, 480, 18],
+        [360, 668, 18],
+      ],
+      grandstands: [
+        { x: 525, y: 24, w: 260, h: 42, angle: 0, awnings: ["#4cff9f", "#ffffff", "#00b4d8"] },
+      ],
+      docks: [
+        { x: 318, y: 34, w: 120, h: 42, angle: 0, boats: true },
+      ],
+      lighthouse: null,
+      solarPlaza: { x: 638, y: 368, r: 38 },
+      floodlights: [],
+      containers: [],
+      turbines: [
+        [240, 74],
+        [1050, 668],
+      ],
+    },
     1: {
       id: 1,
       name: "Capacitor Lagoon",
@@ -424,6 +583,7 @@
   let obstacles = null;
   let collisionsFx = null;
   let checkpointSystem = null;
+  let tutorialCoach = null;
   let rivals = [];
 
   // ==========================================================
@@ -700,6 +860,13 @@
       });
     } else {
       checkpointSystem = null;
+    }
+
+    // Build interactive tutorial coach (active on beginner Breeze Cove arena)
+    if (window.TutorialCoach) {
+      tutorialCoach = window.TutorialCoach.createCoach(cfg, sampleTrack);
+    } else {
+      tutorialCoach = null;
     }
   }
 
@@ -1769,6 +1936,9 @@
     if (checkpointSystem) {
       checkpointSystem.renderGates(ctx, t);
     }
+    if (tutorialCoach) {
+      tutorialCoach.renderWaterGuides(ctx, t);
+    }
     drawArcGates(cfg, t);
     if (player && window.PlayerBoat) {
       window.PlayerBoat.drawStartBox(ctx, player, t);
@@ -1835,6 +2005,9 @@
       if (checkpointSystem && player) {
         checkpointSystem.update(dt, player, elapsed, currentField, optimalRoute, collisionsFx, onGameEvent);
       }
+      if (tutorialCoach && player) {
+        tutorialCoach.update(dt, player, elapsed, currentField, checkpointSystem, collisionsFx, onGameEvent);
+      }
       if (collisionsFx) {
         collisionsFx.update(dt);
       }
@@ -1864,6 +2037,7 @@
         }
       : null;
     const progress = checkpointSystem ? checkpointSystem.getSnapshot() : null;
+    const tutorial = tutorialCoach ? tutorialCoach.getSnapshot() : null;
     return {
       elapsed,
       paused,
@@ -1871,6 +2045,7 @@
       boat,
       route,
       progress,
+      tutorial,
       showCurrentVectors,
       showOptimalRoute,
     };
@@ -1900,7 +2075,7 @@
       onHudUpdate = options.onHudUpdate || null;
       onGameEvent = options.onEvent || null;
       configureCanvasDimensions();
-      rebuildArena(options.levelId || 1);
+      rebuildArena(options.levelId !== undefined && options.levelId !== null ? options.levelId : 0);
       window.addEventListener("resize", () => {
         if (!canvas) return;
         configureCanvasDimensions();
@@ -1910,7 +2085,7 @@
     },
 
     start(levelId) {
-      if (levelId) rebuildArena(levelId);
+      if (levelId !== undefined && levelId !== null) rebuildArena(levelId);
       elapsed = 0;
       hudEmitTimer = 0;
       paused = false;
@@ -1977,10 +2152,28 @@
     fullRestart() {
       rebuildArena(activeLevelId);
       if (checkpointSystem) checkpointSystem.resetRace(true);
+      if (tutorialCoach) tutorialCoach.reset();
       if (collisionsFx) collisionsFx.clear();
       elapsed = 0;
       if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
       if (!running || paused) render(0);
+    },
+
+    toggleTutorial() {
+      if (!tutorialCoach) return false;
+      const v = tutorialCoach.toggleVisible();
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+      return v;
+    },
+
+    skipTutorial() {
+      if (!tutorialCoach) return;
+      tutorialCoach.skip();
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+    },
+
+    getTutorialCoach() {
+      return tutorialCoach;
     },
 
     getObstacles() {

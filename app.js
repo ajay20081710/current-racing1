@@ -2,6 +2,42 @@
   "use strict";
 
   const LEVELS = {
+    0: {
+      id: 0,
+      badge: "BEGINNER · TUTORIAL",
+      name: "Breeze Cove",
+      previewLabel: "BREEZE COVE (TUTORIAL)",
+      playLabel: "START TUTORIAL",
+      desc: "Wide calm lagoon introducing basic tailwinds, crossflows, backflows, drifting, and boost through 6 guided lessons.",
+      par: { gold: "50s", silver: "65s", bronze: "90s" },
+      theme: {
+        bgTop: "#0c7c9e",
+        bgBottom: "#063b54",
+        grid: "rgba(140, 255, 220, 0.08)",
+        road: "#179ec2",
+        roadEdge: "#7cf9d4",
+        accent: "#4cff9f",
+        accentAlt: "#ffd166",
+        currentGlow: "rgba(76, 255, 159, 0.55)",
+        racers: ["#4cff9f"],
+      },
+      points: [
+        [0.44, 0.21],
+        [0.64, 0.16],
+        [0.84, 0.24],
+        [0.90, 0.44],
+        [0.81, 0.65],
+        [0.64, 0.84],
+        [0.45, 0.81],
+        [0.31, 0.66],
+        [0.24, 0.44],
+        [0.30, 0.26],
+      ],
+      trackWidth: 74,
+      chargePads: [0.14, 0.44, 0.91],
+      liveLane: { start: 0.19, end: 0.35 },
+      arcGates: [],
+    },
     1: {
       id: 1,
       badge: "LEVEL 01 · TIME TRIAL",
@@ -122,6 +158,17 @@
   const hudFlowTier = document.getElementById("hudFlowTier");
   const toggleCurrentsBtn = document.getElementById("toggleCurrentsBtn");
   const toggleRouteBtn = document.getElementById("toggleRouteBtn");
+  const tutorialCard = document.getElementById("tutorialCard");
+  const tutorialStepBadge = document.getElementById("tutorialStepBadge");
+  const tutorialDots = document.getElementById("tutorialDots");
+  const tutorialHideBtn = document.getElementById("tutorialHideBtn");
+  const tutorialTitle = document.getElementById("tutorialTitle");
+  const tutorialDesc = document.getElementById("tutorialDesc");
+  const tutorialHint = document.getElementById("tutorialHint");
+  const tutorialKeys = document.getElementById("tutorialKeys");
+  const tutorialCompleteActions = document.getElementById("tutorialCompleteActions");
+  const tutorialNextLevelBtn = document.getElementById("tutorialNextLevelBtn");
+  const tutorialKeepPracticingBtn = document.getElementById("tutorialKeepPracticingBtn");
   const arenaSwitchBtns = Array.from(document.querySelectorAll(".switch-btn"));
 
   const canvas = document.getElementById("bgCanvas");
@@ -232,10 +279,59 @@
     }
   }
 
+  function syncTutorialUI(tut) {
+    if (!tutorialCard) return;
+    if (!tut || !tut.enabled || !tut.visible) {
+      tutorialCard.classList.add("hidden");
+      return;
+    }
+    tutorialCard.classList.remove("hidden");
+    tutorialCard.classList.toggle("is-flash", Boolean(tut.stepFlash));
+
+    if (tutorialDots && tut.completedSteps) {
+      if (tutorialDots.childElementCount !== tut.totalSteps) {
+        tutorialDots.innerHTML = "";
+        for (let i = 0; i < tut.totalSteps; i++) {
+          const d = document.createElement("span");
+          d.className = "tutorial-dot";
+          tutorialDots.appendChild(d);
+        }
+      }
+      tut.completedSteps.forEach((done, i) => {
+        const dot = tutorialDots.children[i];
+        if (!dot) return;
+        dot.classList.toggle("is-done", done);
+        dot.classList.toggle("is-active", !tut.completed && i === tut.stepIndex);
+      });
+    }
+
+    if (tut.completed) {
+      if (tutorialStepBadge) tutorialStepBadge.textContent = "TUTORIAL COMPLETE";
+      if (tutorialTitle) tutorialTitle.textContent = "You've Mastered Water Currents!";
+      if (tutorialDesc) tutorialDesc.textContent = "You can read tailwinds, counter crossflows, dodge backflows, drift, and boost. Ready for Capacitor Lagoon?";
+      if (tutorialHint) tutorialHint.textContent = "Press H anytime to toggle this panel.";
+      if (tutorialKeys) tutorialKeys.innerHTML = "";
+      if (tutorialCompleteActions) tutorialCompleteActions.classList.remove("hidden");
+      tutorialCard.style.setProperty("--tut-accent", "#4cff9f");
+    } else if (tut.current) {
+      const c = tut.current;
+      if (tutorialStepBadge) tutorialStepBadge.textContent = `LESSON ${tut.stepIndex + 1} / ${tut.totalSteps}`;
+      if (tutorialTitle) tutorialTitle.textContent = c.title;
+      if (tutorialDesc) tutorialDesc.textContent = c.instruction;
+      if (tutorialHint) tutorialHint.textContent = c.hint;
+      if (tutorialKeys) {
+        tutorialKeys.innerHTML = (c.keys || []).map((k) => `<kbd>${k}</kbd>`).join(" ");
+      }
+      if (tutorialCompleteActions) tutorialCompleteActions.classList.add("hidden");
+      tutorialCard.style.setProperty("--tut-accent", c.accent || "#00e5ff");
+    }
+  }
+
   function updateHudFromTelemetry(snap) {
     if (!snap) return;
     if (hudTimer) hudTimer.textContent = formatTimer(snap.elapsed || 0);
     syncOverlayButtons(snap.showCurrentVectors, snap.showOptimalRoute);
+    syncTutorialUI(snap.tutorial);
 
     if (snap.route) {
       if (hudOptLap) hudOptLap.textContent = `${snap.route.optimalTime.toFixed(1)}s`;
@@ -350,6 +446,14 @@
       playUiTone(640, 0.08, "sine", 0.05);
     } else if (evt.type === "respawn") {
       playUiTone(420, 0.08, "triangle", 0.05);
+    } else if (evt.type === "tutorialStep") {
+      playUiTone(620, 0.08, "sine", 0.055);
+      setTimeout(() => playUiTone(820, 0.1, "triangle", 0.055), 75);
+    } else if (evt.type === "tutorialComplete") {
+      playUiTone(523, 0.1, "triangle", 0.065);
+      setTimeout(() => playUiTone(659, 0.1, "triangle", 0.065), 80);
+      setTimeout(() => playUiTone(784, 0.11, "triangle", 0.065), 160);
+      setTimeout(() => playUiTone(1046, 0.22, "sine", 0.075), 250);
     }
   }
 
@@ -514,6 +618,33 @@
     });
   }
 
+  if (tutorialHideBtn) {
+    tutorialHideBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      window.WaterArena.skipTutorial();
+      playUiTone(360, 0.05, "sine", 0.035);
+    });
+  }
+
+  if (tutorialKeepPracticingBtn) {
+    tutorialKeepPracticingBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      window.WaterArena.skipTutorial();
+      playUiTone(460, 0.06, "sine", 0.04);
+    });
+  }
+
+  if (tutorialNextLevelBtn) {
+    tutorialNextLevelBtn.addEventListener("click", () => {
+      selectLevel(1, true);
+      if (window.WaterArena) {
+        window.WaterArena.setLevel(1);
+        syncArenaHUD(1);
+      }
+      playUiTone(660, 0.09, "triangle", 0.055);
+    });
+  }
+
   // Map keyboard inputs to player boat driving actions
   function mapKeyToBoatAction(e) {
     switch (e.code) {
@@ -583,14 +714,19 @@
           syncOverlayButtons(window.WaterArena.isCurrentVectorsVisible(), on);
           playUiTone(on ? 660 : 360, 0.05, "triangle", 0.035);
         }
-      } else if (e.key === "1" || e.key === "2") {
-        const id = Number(e.key);
+      } else if (e.key.toLowerCase() === "h") {
+        if (window.WaterArena) {
+          const on = window.WaterArena.toggleTutorial();
+          playUiTone(on ? 540 : 340, 0.05, "sine", 0.035);
+        }
+      } else if (e.key === "0" || e.key.toLowerCase() === "t" || e.key === "1" || e.key === "2") {
+        const id = e.key === "0" || e.key.toLowerCase() === "t" ? 0 : Number(e.key);
         selectLevel(id, true);
         if (window.WaterArena) {
           window.WaterArena.setLevel(id);
           syncArenaHUD(id);
         }
-        playUiTone(id === 1 ? 520 : 420, 0.07, "triangle", 0.05);
+        playUiTone(id === 0 ? 580 : id === 1 ? 520 : 420, 0.07, "triangle", 0.05);
       }
       return;
     }
@@ -601,6 +737,7 @@
       return;
     }
     if (hasOpenModal()) return;
+    if (e.key === "0" || e.key.toLowerCase() === "t") selectLevel(0);
     if (e.key === "1") selectLevel(1);
     if (e.key === "2") selectLevel(2);
     if (e.key === "Enter") {

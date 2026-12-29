@@ -96,10 +96,27 @@
       <aside class="level-panel" aria-label="Select track">
         <div class="panel-header">
           <span class="panel-kicker">SELECT CIRCUIT</span>
-          <span class="panel-hint">Keys 1 / 2 · Enter to Race</span>
+          <span class="panel-hint">Keys 0 / 1 / 2 · Enter</span>
         </div>
 
         <div class="level-list">
+          <button class="level-card" type="button" data-level="0" id="levelCard0">
+            <div class="level-card__top">
+              <span class="level-badge level-badge--tut">BEGINNER</span>
+              <span class="level-mode">TUTORIAL</span>
+            </div>
+            <h2 class="level-name">Breeze Cove</h2>
+            <p class="level-desc">
+              Wide calm lagoon designed for new racers. Guided lessons teach tailwinds, crossflows, backflows, drifting, and boost.
+            </p>
+            <div class="level-meta">
+              <span><strong>2</strong> LAPS</span>
+              <span><strong>120s</strong> LIMIT</span>
+              <span><strong>6</strong> LESSONS</span>
+              <span class="level-medal level-medal--tut">START HERE</span>
+            </div>
+          </button>
+
           <button class="level-card is-selected" type="button" data-level="1" id="levelCard1">
             <div class="level-card__top">
               <span class="level-badge level-badge--l1">LEVEL 01</span>
@@ -208,6 +225,7 @@
           <span>ROUTE</span>
         </button>
         <div class="arena-switcher" role="group" aria-label="Switch arena">
+          <button class="switch-btn" id="arenaSwitch0" type="button" data-arena="0" title="Beginner Tutorial Arena (T / 0)">TUT</button>
           <button class="switch-btn is-active" id="arenaSwitch1" type="button" data-arena="1">L1</button>
           <button class="switch-btn" id="arenaSwitch2" type="button" data-arena="2">L2</button>
         </div>
@@ -233,6 +251,26 @@
     <div class="canvas-stage-wrap">
       <div class="canvas-stage" id="canvasStage">
         <canvas id="gameCanvas" width="1280" height="720" aria-label="Water racing arena canvas"></canvas>
+
+        <!-- Interactive Tutorial Coach Overlay (shown in Breeze Cove beginner arena) -->
+        <aside class="tutorial-card hidden" id="tutorialCard" aria-live="polite">
+          <div class="tutorial-card__top">
+            <span class="tutorial-badge" id="tutorialStepBadge">LESSON 1 / 6</span>
+            <div class="tutorial-dots" id="tutorialDots"></div>
+            <button class="tutorial-hide-btn" id="tutorialHideBtn" type="button" title="Hide / Show tutorial (H)">HIDE</button>
+          </div>
+          <h3 class="tutorial-title" id="tutorialTitle">1. Drive &amp; Feel the Water</h3>
+          <p class="tutorial-desc" id="tutorialDesc">Hold W or ↑ to accelerate. Even idle, gentle currents slowly drift your hull.</p>
+          <div class="tutorial-footer">
+            <span class="tutorial-hint" id="tutorialHint">Watch the cyan arrows — they show water flow direction.</span>
+            <div class="tutorial-keys" id="tutorialKeys"></div>
+          </div>
+          <div class="tutorial-complete-actions hidden" id="tutorialCompleteActions">
+            <button class="btn btn--primary btn--compact" id="tutorialNextLevelBtn" type="button">PLAY LEVEL 1 →</button>
+            <button class="btn btn--secondary btn--compact" id="tutorialKeepPracticingBtn" type="button">KEEP PRACTICING</button>
+          </div>
+        </aside>
+
         <div class="pause-overlay hidden" id="pauseOverlay" aria-live="polite">
           <div class="pause-card">
             <p class="modal-kicker">ARENA PAUSED</p>
@@ -388,6 +426,7 @@
   <script src="currents.js"></script>
   <script src="collisions.js"></script>
   <script src="checkpoints.js"></script>
+  <script src="tutorial.js"></script>
   <script src="player.js"></script>
   <script src="arena.js"></script>
   <script src="app.js"></script>

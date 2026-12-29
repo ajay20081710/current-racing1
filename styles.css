@@ -422,6 +422,147 @@ body {
   background: var(--amber-soft);
 }
 
+.level-badge--tut {
+  color: var(--lime);
+  background: rgba(76, 255, 159, 0.16);
+}
+
+.level-medal--tut {
+  color: var(--lime);
+}
+
+.level-card[data-level="0"].is-selected {
+  border-color: var(--lime);
+  background: linear-gradient(145deg, rgba(76, 255, 159, 0.12), rgba(7, 13, 25, 0.88));
+  box-shadow: 0 0 0 1px rgba(76, 255, 159, 0.25), 0 12px 30px rgba(76, 255, 159, 0.12);
+}
+
+/* Interactive Tutorial Coach Card inside canvas stage */
+.tutorial-card {
+  --tut-accent: #00e5ff;
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: min(355px, calc(100% - 32px));
+  padding: 12px 14px 11px;
+  border-radius: 13px;
+  background: rgba(5, 16, 30, 0.88);
+  border: 1.5px solid var(--tut-accent);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.55), 0 0 22px rgba(0, 229, 255, 0.18);
+  backdrop-filter: blur(10px);
+  z-index: 6;
+  transition: border-color 220ms ease, transform 180ms ease;
+}
+
+.tutorial-card.is-flash {
+  transform: scale(1.03);
+}
+
+.tutorial-card__top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+
+.tutorial-badge {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  color: var(--tut-accent);
+}
+
+.tutorial-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin-left: auto;
+}
+
+.tutorial-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  transition: background 180ms ease, transform 180ms ease;
+}
+
+.tutorial-dot.is-active {
+  background: var(--tut-accent);
+  transform: scale(1.3);
+  box-shadow: 0 0 8px var(--tut-accent);
+}
+
+.tutorial-dot.is-done {
+  background: var(--lime);
+}
+
+.tutorial-hide-btn {
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  background: rgba(255, 255, 255, 0.06);
+  color: var(--muted);
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  padding: 2px 7px;
+  border-radius: 5px;
+  cursor: pointer;
+}
+
+.tutorial-hide-btn:hover {
+  color: var(--text);
+  border-color: var(--tut-accent);
+}
+
+.tutorial-title {
+  margin: 0 0 4px;
+  font-family: var(--font-display);
+  font-size: 15px;
+  letter-spacing: 0.03em;
+  color: #ffffff;
+}
+
+.tutorial-desc {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.42;
+  color: #cfe3f7;
+}
+
+.tutorial-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.tutorial-hint {
+  font-size: 10.5px;
+  color: #93b4d1;
+  line-height: 1.3;
+}
+
+.tutorial-keys {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.tutorial-keys kbd {
+  font-size: 9.5px;
+  padding: 1px 6px;
+}
+
+.tutorial-complete-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
 .level-mode {
   font-family: var(--font-display);
   font-size: 11px;
