@@ -169,6 +169,8 @@
   const canvasStageWrap = document.querySelector(".canvas-stage-wrap");
   const canvasStage = document.getElementById("canvasStage");
   const backToMenuBtn = document.getElementById("backToMenuBtn");
+  const restartBtn = document.getElementById("restartBtn");
+  const pauseRestartBtn = document.getElementById("pauseRestartBtn");
   const pauseToggleBtn = document.getElementById("pauseToggleBtn");
   const pauseLabel = document.getElementById("pauseLabel");
   const startOverlay = document.getElementById("startOverlay");
@@ -817,6 +819,22 @@
 
   backToMenuBtn.addEventListener("click", returnToMenu);
   pauseMenuBtn.addEventListener("click", returnToMenu);
+  if (restartBtn) {
+    restartBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      hideResultsOverlay();
+      window.WaterArena.fullRestart();
+      playUiTone(560, 0.08, "triangle", 0.05);
+    });
+  }
+  if (pauseRestartBtn) {
+    pauseRestartBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      hideResultsOverlay();
+      window.WaterArena.fullRestart();
+      playUiTone(560, 0.08, "triangle", 0.05);
+    });
+  }
   if (startMenuBtn) startMenuBtn.addEventListener("click", returnToMenu);
   if (loseMenuBtn) loseMenuBtn.addEventListener("click", returnToMenu);
 
