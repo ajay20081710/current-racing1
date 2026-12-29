@@ -5,17 +5,17 @@
     1: {
       id: 1,
       badge: "LEVEL 01 · TIME TRIAL",
-      name: "Capacitor Circuit",
-      previewLabel: "CAPACITOR CIRCUIT",
+      name: "Capacitor Lagoon",
+      previewLabel: "CAPACITOR LAGOON",
       playLabel: "PLAY LEVEL 1",
-      desc: "Wide industrial test circuit with 3 Charge Pads, sweeping drift hairpins, and an outer Live Current Lane. Complete 3 laps solo within 90 seconds to master drift-charging and boost timing.",
+      desc: "Sunlit tropical hydro-arena with sandy central island, swaying palms, floating charge pads, and a turquoise turbo current lane. Complete 3 laps solo within 90 seconds.",
       par: { gold: "65s", silver: "75s", bronze: "90s" },
       theme: {
-        bgTop: "#0a1426",
-        bgBottom: "#060b16",
-        grid: "rgba(0, 229, 255, 0.08)",
-        road: "#1b283f",
-        roadEdge: "#3a5378",
+        bgTop: "#07537a",
+        bgBottom: "#04253d",
+        grid: "rgba(120, 240, 255, 0.08)",
+        road: "#0f7ea8",
+        roadEdge: "#56d4dc",
         accent: "#00e5ff",
         accentAlt: "#ffb300",
         currentGlow: "rgba(0, 229, 255, 0.55)",
@@ -43,17 +43,17 @@
     2: {
       id: 2,
       badge: "LEVEL 02 · 4-RACER GRID",
-      name: "Volt Foundry",
-      previewLabel: "VOLT FOUNDRY",
+      name: "Volt Foundry Basin",
+      previewLabel: "VOLT FOUNDRY BASIN",
       playLabel: "PLAY LEVEL 2",
-      desc: "Nighttime high-voltage power plant featuring alternating Arc Gates, a tactical split route, and 3 AI racers. Complete 3 laps and finish 1st or 2nd inside 105 seconds.",
+      desc: "Twilight industrial harbor featuring twin turbine islands, floodlight towers, alternating arc gates, and 3 AI hydro-crafts. Complete 3 laps and finish 1st or 2nd inside 105 seconds.",
       par: { gold: "78s", silver: "90s", bronze: "105s" },
       theme: {
-        bgTop: "#141022",
-        bgBottom: "#07060f",
+        bgTop: "#0b2e49",
+        bgBottom: "#051224",
         grid: "rgba(255, 179, 0, 0.08)",
-        road: "#1f1a2d",
-        roadEdge: "#5c4a73",
+        road: "#114669",
+        roadEdge: "#ffb300",
         accent: "#ffb300",
         accentAlt: "#00e5ff",
         currentGlow: "rgba(255, 179, 0, 0.55)",
@@ -85,6 +85,27 @@
   let audioCtx = null;
 
   // UI elements
+  const mainScreen = document.getElementById("mainScreen");
+  const gameScreen = document.getElementById("gameScreen");
+  const gameCanvas = document.getElementById("gameCanvas");
+  const canvasStageWrap = document.querySelector(".canvas-stage-wrap");
+  const canvasStage = document.getElementById("canvasStage");
+  const backToMenuBtn = document.getElementById("backToMenuBtn");
+  const pauseToggleBtn = document.getElementById("pauseToggleBtn");
+  const pauseLabel = document.getElementById("pauseLabel");
+  const pauseOverlay = document.getElementById("pauseOverlay");
+  const resumeBtn = document.getElementById("resumeBtn");
+  const pauseMenuBtn = document.getElementById("pauseMenuBtn");
+  const gameSoundToggle = document.getElementById("gameSoundToggle");
+  const gameSoundLabel = document.getElementById("gameSoundLabel");
+  const gameArenaKicker = document.getElementById("gameArenaKicker");
+  const gameArenaTitle = document.getElementById("gameArenaTitle");
+  const gameParGold = document.getElementById("gameParGold");
+  const gameParSilver = document.getElementById("gameParSilver");
+  const gameParBronze = document.getElementById("gameParBronze");
+  const hudCanvasDims = document.getElementById("hudCanvasDims");
+  const arenaSwitchBtns = Array.from(document.querySelectorAll(".switch-btn"));
+
   const canvas = document.getElementById("bgCanvas");
   const ctx = canvas.getContext("2d");
   const playBtn = document.getElementById("playBtn");
@@ -100,13 +121,92 @@
   const medalCountEl = document.getElementById("medalCount");
   const bestTimeEl = document.getElementById("bestTimeValue");
 
-  // Launch modal elements
-  const launchKicker = document.getElementById("launchKicker");
-  const launchTitle = document.getElementById("launchTitle");
-  const launchDesc = document.getElementById("launchDesc");
-  const parGold = document.getElementById("parGold");
-  const parSilver = document.getElementById("parSilver");
-  const parBronze = document.getElementById("parBronze");
+  let inGameScreen = false;
+
+  // Keep canvas stage strictly locked to 1280x720 (16:9) inside available viewport
+  function fitCanvasStage() {
+    if (!canvasStageWrap || !canvasStage || !window.WaterArena) return;
+    const rect = canvasStageWrap.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const targetRatio = window.WaterArena.WIDTH / window.WaterArena.HEIGHT;
+    let w = rect.width;
+    let h = w / targetRatio;
+    if (h > rect.height) {
+      h = rect.height;
+      w = h * targetRatio;
+    }
+    canvasStage.style.width = `${Math.floor(w)}px`;
+    canvasStage.style.height = `${Math.floor(h)}px`;
+  }
+
+  function syncSoundUI() {
+    soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggle.title = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    soundLabel.textContent = soundEnabled ? "SFX ON" : "SFX OFF";
+    soundIconOn.classList.toggle("hidden", !soundEnabled);
+    soundIconOff.classList.toggle("hidden", soundEnabled);
+    if (gameSoundToggle && gameSoundLabel) {
+      gameSoundToggle.setAttribute("aria-pressed", String(soundEnabled));
+      gameSoundLabel.textContent = soundEnabled ? "SFX ON" : "SFX OFF";
+    }
+  }
+
+  function syncArenaHUD(levelId) {
+    if (!window.WaterArena) return;
+    const cfg = window.WaterArena.CONFIGS[levelId];
+    if (!cfg) return;
+    gameArenaKicker.textContent = cfg.subtitle;
+    gameArenaTitle.textContent = cfg.name;
+    gameParGold.textContent = cfg.par.gold;
+    gameParSilver.textContent = cfg.par.silver;
+    gameParBronze.textContent = cfg.par.bronze;
+    hudCanvasDims.textContent = `${window.WaterArena.WIDTH} × ${window.WaterArena.HEIGHT}`;
+    arenaSwitchBtns.forEach((btn) => {
+      btn.classList.toggle("is-active", Number(btn.dataset.arena) === levelId);
+    });
+  }
+
+  function setPausedUI(isPaused) {
+    pauseOverlay.classList.toggle("hidden", !isPaused);
+    pauseToggleBtn.setAttribute("aria-pressed", String(isPaused));
+    pauseLabel.textContent = isPaused ? "RESUME" : "PAUSE";
+  }
+
+  function openGameScreen(levelId) {
+    if (!window.WaterArena) return;
+    closeAllModals();
+    selectLevel(levelId, true);
+    inGameScreen = true;
+    mainScreen.classList.add("hidden");
+    gameScreen.classList.remove("hidden");
+    syncArenaHUD(levelId);
+    setPausedUI(false);
+    fitCanvasStage();
+    window.WaterArena.start(levelId);
+    playUiTone(620, 0.09, "triangle", 0.055);
+  }
+
+  function returnToMenu() {
+    if (!inGameScreen) return;
+    inGameScreen = false;
+    if (window.WaterArena) window.WaterArena.stop();
+    setPausedUI(false);
+    gameScreen.classList.add("hidden");
+    mainScreen.classList.remove("hidden");
+    playUiTone(380, 0.07, "sine", 0.04);
+  }
+
+  if (window.WaterArena && gameCanvas) {
+    window.WaterArena.init(gameCanvas, {
+      levelId: selectedLevel,
+      onStateChange: ({ paused }) => {
+        if (inGameScreen) setPausedUI(paused);
+      },
+    });
+    if (window.ResizeObserver && canvasStageWrap) {
+      new ResizeObserver(fitCanvasStage).observe(canvasStageWrap);
+    }
+  }
 
   // Load saved progress if present
   try {
@@ -195,31 +295,70 @@
   });
 
   playBtn.addEventListener("click", () => {
-    const cfg = LEVELS[selectedLevel];
-    launchKicker.textContent = `${cfg.badge} · BRIEFING`;
-    launchTitle.textContent = cfg.name;
-    launchDesc.textContent = cfg.desc;
-    parGold.textContent = cfg.par.gold;
-    parSilver.textContent = cfg.par.silver;
-    parBronze.textContent = cfg.par.bronze;
-    openModal("launchModal");
+    openGameScreen(selectedLevel);
+  });
+
+  backToMenuBtn.addEventListener("click", returnToMenu);
+  pauseMenuBtn.addEventListener("click", returnToMenu);
+
+  pauseToggleBtn.addEventListener("click", () => {
+    if (!window.WaterArena || !inGameScreen) return;
+    const nowPaused = window.WaterArena.togglePause();
+    playUiTone(nowPaused ? 320 : 540, 0.06, "sine", 0.04);
+  });
+
+  resumeBtn.addEventListener("click", () => {
+    if (!window.WaterArena || !inGameScreen || !window.WaterArena.isPaused()) return;
+    window.WaterArena.togglePause();
+    playUiTone(540, 0.06, "sine", 0.04);
+  });
+
+  arenaSwitchBtns.forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const id = Number(btn.dataset.arena);
+      selectLevel(id, true);
+      if (window.WaterArena) {
+        window.WaterArena.setLevel(id);
+        syncArenaHUD(id);
+      }
+      playUiTone(id === 1 ? 520 : 420, 0.07, "triangle", 0.05);
+    });
   });
 
   controlsBtn.addEventListener("click", () => openModal("controlsModal"));
   rulesBtn.addEventListener("click", () => openModal("rulesModal"));
 
-  soundToggle.addEventListener("click", () => {
+  function toggleSound() {
     soundEnabled = !soundEnabled;
-    soundToggle.setAttribute("aria-pressed", String(soundEnabled));
-    soundToggle.title = soundEnabled ? "Sound: ON" : "Sound: OFF";
-    soundLabel.textContent = soundEnabled ? "SFX ON" : "SFX OFF";
-    soundIconOn.classList.toggle("hidden", !soundEnabled);
-    soundIconOff.classList.toggle("hidden", soundEnabled);
+    syncSoundUI();
     if (soundEnabled) playUiTone(640, 0.07, "sine", 0.045);
-  });
+  }
+
+  soundToggle.addEventListener("click", toggleSound);
+  if (gameSoundToggle) gameSoundToggle.addEventListener("click", toggleSound);
 
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
+    if (inGameScreen) {
+      if (e.key === "Escape") {
+        returnToMenu();
+      } else if (e.key.toLowerCase() === "p") {
+        if (window.WaterArena) {
+          const nowPaused = window.WaterArena.togglePause();
+          playUiTone(nowPaused ? 320 : 540, 0.06, "sine", 0.04);
+        }
+      } else if (e.key === "1" || e.key === "2") {
+        const id = Number(e.key);
+        selectLevel(id, true);
+        if (window.WaterArena) {
+          window.WaterArena.setLevel(id);
+          syncArenaHUD(id);
+        }
+        playUiTone(id === 1 ? 520 : 420, 0.07, "triangle", 0.05);
+      }
+      return;
+    }
+
     if (e.key === "Escape" && hasOpenModal()) {
       closeAllModals();
       playUiTone(340, 0.05, "sine", 0.03);
