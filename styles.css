@@ -1292,6 +1292,31 @@ kbd {
   color: #ffd56b;
 }
 
+.hud-pill--level {
+  border-color: rgba(76, 255, 159, 0.36);
+}
+
+.hud-pill--level strong {
+  color: var(--lime);
+}
+
+.hud-pill.is-warn {
+  border-color: rgba(255, 179, 0, 0.65);
+}
+
+.hud-pill.is-warn strong {
+  color: var(--amber);
+}
+
+.hud-pill.is-danger {
+  border-color: rgba(255, 77, 109, 0.8);
+  animation: pulseDot 0.9s ease-in-out infinite;
+}
+
+.hud-pill.is-danger strong {
+  color: var(--danger);
+}
+
 /* Race Checkpoint Progress Strip */
 .progress-strip {
   display: flex;

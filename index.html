@@ -211,6 +211,10 @@
       </div>
 
       <div class="game-hud-stats">
+        <div class="hud-pill hud-pill--level">
+          <span class="hud-label">LEVEL</span>
+          <strong id="hudLevelBadge">TUT</strong>
+        </div>
         <div class="hud-pill">
           <span class="hud-label">LAP</span>
           <strong id="hudLap">1 / 3</strong>
@@ -219,9 +223,9 @@
           <span class="hud-label">CP</span>
           <strong id="hudCp">0 / 6</strong>
         </div>
-        <div class="hud-pill">
-          <span class="hud-label">TIME</span>
-          <strong id="hudTimer">00:00.0</strong>
+        <div class="hud-pill" id="hudTimerPill" title="Time remaining before race limit">
+          <span class="hud-label">LEFT</span>
+          <strong id="hudTimer">01:30.0</strong>
         </div>
         <div class="hud-pill hud-pill--score">
           <span class="hud-label">SCORE</span>

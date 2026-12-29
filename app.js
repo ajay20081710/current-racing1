@@ -186,6 +186,8 @@
   const hudProgressNodes = document.getElementById("hudProgressNodes");
   const hudSavedCp = document.getElementById("hudSavedCp");
   const hudProgressPct = document.getElementById("hudProgressPct");
+  const hudLevelBadge = document.getElementById("hudLevelBadge");
+  const hudTimerPill = document.getElementById("hudTimerPill");
   const hudTimer = document.getElementById("hudTimer");
   const hudSpeed = document.getElementById("hudSpeed");
   const hudCurrentFill = document.getElementById("hudCurrentFill");
@@ -284,6 +286,9 @@
     if (!cfg) return;
     gameArenaKicker.textContent = cfg.subtitle;
     gameArenaTitle.textContent = cfg.name;
+    if (hudLevelBadge) {
+      hudLevelBadge.textContent = levelId === 0 ? "TUT" : `L${levelId}`;
+    }
     gameParGold.textContent = cfg.par.gold;
     gameParSilver.textContent = cfg.par.silver;
     gameParBronze.textContent = cfg.par.bronze;
@@ -470,7 +475,17 @@
 
   function updateHudFromTelemetry(snap) {
     if (!snap) return;
-    if (hudTimer) hudTimer.textContent = formatTimer(snap.elapsed || 0);
+    const cfg = window.WaterArena && window.WaterArena.CONFIGS ? window.WaterArena.CONFIGS[snap.levelId] : null;
+    const limit = (cfg && cfg.timeLimit) || 90;
+    const remaining = Math.max(0, limit - (snap.elapsed || 0));
+    if (hudTimer) hudTimer.textContent = formatTimer(remaining);
+    if (hudTimerPill) {
+      hudTimerPill.classList.toggle("is-warn", remaining <= 20 && remaining > 10);
+      hudTimerPill.classList.toggle("is-danger", remaining <= 10);
+    }
+    if (hudLevelBadge && typeof snap.levelId === "number") {
+      hudLevelBadge.textContent = snap.levelId === 0 ? "TUT" : `L${snap.levelId}`;
+    }
     syncOverlayButtons(snap.showCurrentVectors, snap.showOptimalRoute);
     syncTutorialUI(snap.tutorial);
 
