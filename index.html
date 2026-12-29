@@ -293,6 +293,19 @@
           </div>
         </aside>
 
+        <!-- Game Start State Overlay -->
+        <div class="pause-overlay" id="startOverlay" aria-live="polite">
+          <div class="pause-card">
+            <p class="modal-kicker" id="startOverlayKicker">READY TO RACE</p>
+            <h3 class="pause-title" id="startOverlayTitle">Capacitor Lagoon</h3>
+            <p class="pause-sub" id="startOverlaySub">Complete all laps before the countdown reaches 00:00.0.</p>
+            <div class="pause-actions">
+              <button class="btn btn--primary btn--compact" id="startRaceBtn" type="button">START RACE</button>
+              <button class="btn btn--secondary btn--compact" id="startMenuBtn" type="button">MENU</button>
+            </div>
+          </div>
+        </div>
+
         <div class="pause-overlay hidden" id="pauseOverlay" aria-live="polite">
           <div class="pause-card">
             <p class="modal-kicker">ARENA PAUSED</p>
@@ -301,6 +314,19 @@
             <div class="pause-actions">
               <button class="btn btn--primary btn--compact" id="resumeBtn" type="button">RESUME</button>
               <button class="btn btn--secondary btn--compact" id="pauseMenuBtn" type="button">MAIN MENU</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Lose Condition Overlay (Time Expired) -->
+        <div class="pause-overlay hidden" id="loseOverlay" role="dialog" aria-modal="true" aria-labelledby="loseTitle">
+          <div class="pause-card lose-card">
+            <p class="modal-kicker lose-kicker">TIME EXPIRED</p>
+            <h3 class="pause-title" id="loseTitle">Race Failed</h3>
+            <p class="pause-sub" id="loseSummary">You ran out of time before finishing the final lap.</p>
+            <div class="pause-actions">
+              <button class="btn btn--primary btn--compact" id="loseRetryBtn" type="button">RETRY LEVEL</button>
+              <button class="btn btn--secondary btn--compact" id="loseMenuBtn" type="button">MAIN MENU</button>
             </div>
           </div>
         </div>

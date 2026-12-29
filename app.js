@@ -168,7 +168,17 @@
   const backToMenuBtn = document.getElementById("backToMenuBtn");
   const pauseToggleBtn = document.getElementById("pauseToggleBtn");
   const pauseLabel = document.getElementById("pauseLabel");
+  const startOverlay = document.getElementById("startOverlay");
+  const startOverlayKicker = document.getElementById("startOverlayKicker");
+  const startOverlayTitle = document.getElementById("startOverlayTitle");
+  const startOverlaySub = document.getElementById("startOverlaySub");
+  const startRaceBtn = document.getElementById("startRaceBtn");
+  const startMenuBtn = document.getElementById("startMenuBtn");
   const pauseOverlay = document.getElementById("pauseOverlay");
+  const loseOverlay = document.getElementById("loseOverlay");
+  const loseSummary = document.getElementById("loseSummary");
+  const loseRetryBtn = document.getElementById("loseRetryBtn");
+  const loseMenuBtn = document.getElementById("loseMenuBtn");
   const resumeBtn = document.getElementById("resumeBtn");
   const pauseMenuBtn = document.getElementById("pauseMenuBtn");
   const gameSoundToggle = document.getElementById("gameSoundToggle");
@@ -286,6 +296,9 @@
     if (!cfg) return;
     gameArenaKicker.textContent = cfg.subtitle;
     gameArenaTitle.textContent = cfg.name;
+    if (startOverlayKicker) startOverlayKicker.textContent = cfg.subtitle;
+    if (startOverlayTitle) startOverlayTitle.textContent = cfg.name;
+    if (startOverlaySub) startOverlaySub.textContent = `Complete ${cfg.laps} laps before the ${cfg.timeLimit}s countdown ends.`;
     if (hudLevelBadge) {
       hudLevelBadge.textContent = levelId === 0 ? "TUT" : `L${levelId}`;
     }
@@ -296,6 +309,18 @@
     arenaSwitchBtns.forEach((btn) => {
       btn.classList.toggle("is-active", Number(btn.dataset.arena) === levelId);
     });
+  }
+
+  function syncGameOverlays(stateName) {
+    if (startOverlay) startOverlay.classList.toggle("hidden", stateName !== "start");
+    if (pauseOverlay) pauseOverlay.classList.toggle("hidden", stateName !== "paused");
+    if (loseOverlay) loseOverlay.classList.toggle("hidden", stateName !== "lost");
+    if (stateName !== "won") hideResultsOverlay();
+    if (pauseToggleBtn && pauseLabel) {
+      const isP = stateName === "paused";
+      pauseToggleBtn.setAttribute("aria-pressed", String(isP));
+      pauseLabel.textContent = isP ? "RESUME" : "PAUSE";
+    }
   }
 
   function setPausedUI(isPaused) {
@@ -601,6 +626,14 @@
       setTimeout(() => playUiTone(784, 0.11, "triangle", 0.07), 180);
       setTimeout(() => playUiTone(1046, 0.25, "sine", 0.075), 270);
       if (evt.results) showResultsOverlay(evt.results);
+    } else if (evt.type === "lose") {
+      playUiTone(280, 0.14, "sawtooth", 0.07);
+      setTimeout(() => playUiTone(200, 0.18, "sawtooth", 0.07), 120);
+      setTimeout(() => playUiTone(140, 0.28, "square", 0.05), 240);
+      if (loseSummary && evt.progress) {
+        loseSummary.textContent = `Lap ${evt.progress.lap}/${evt.progress.totalLaps} · Checkpoints ${evt.progress.checkpointsPassedLap}/${evt.progress.totalCheckpoints} · Score ${evt.progress.score}`;
+      }
+      if (loseOverlay) loseOverlay.classList.remove("hidden");
     } else if (evt.type === "chargePad") {
       playUiTone(640, 0.08, "sine", 0.05);
     } else if (evt.type === "respawn") {
@@ -619,8 +652,11 @@
   if (window.WaterArena && gameCanvas) {
     window.WaterArena.init(gameCanvas, {
       levelId: selectedLevel,
-      onStateChange: ({ paused }) => {
-        if (inGameScreen) setPausedUI(paused);
+      onStateChange: ({ paused, gameState }) => {
+        if (inGameScreen) {
+          if (gameState) syncGameOverlays(gameState);
+          else setPausedUI(paused);
+        }
       },
       onHudUpdate: updateHudFromTelemetry,
       onEvent: handleGameEvent,
@@ -722,6 +758,24 @@
 
   backToMenuBtn.addEventListener("click", returnToMenu);
   pauseMenuBtn.addEventListener("click", returnToMenu);
+  if (startMenuBtn) startMenuBtn.addEventListener("click", returnToMenu);
+  if (loseMenuBtn) loseMenuBtn.addEventListener("click", returnToMenu);
+
+  if (startRaceBtn) {
+    startRaceBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      window.WaterArena.beginRace();
+      playUiTone(660, 0.1, "triangle", 0.06);
+    });
+  }
+
+  if (loseRetryBtn) {
+    loseRetryBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      window.WaterArena.fullRestart();
+      playUiTone(560, 0.08, "triangle", 0.05);
+    });
+  }
 
   pauseToggleBtn.addEventListener("click", () => {
     if (!window.WaterArena || !inGameScreen) return;
@@ -863,6 +917,14 @@
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
     if (inGameScreen) {
+      if (window.WaterArena && window.WaterArena.getGameState && window.WaterArena.getGameState() === "start") {
+        if (e.key === "Enter" || e.code === "Space") {
+          e.preventDefault();
+          window.WaterArena.beginRace();
+          playUiTone(660, 0.1, "triangle", 0.06);
+          return;
+        }
+      }
       const action = mapKeyToBoatAction(e);
       if (action && window.WaterArena) {
         if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {

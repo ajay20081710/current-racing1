@@ -802,6 +802,7 @@
   let rafId = null;
   let running = false;
   let paused = false;
+  let gameState = "start"; // start | playing | paused | won | lost
   let elapsed = 0;
   let lastTimestamp = 0;
 
@@ -2228,11 +2229,16 @@
     if (!running) return;
     const dt = Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
     lastTimestamp = now;
-    if (!paused) {
+    const cfg = ARENA_CONFIGS[activeLevelId];
+
+    // Keep water ambient animation alive even on start/end screens
+    if (gameState !== "paused" && currentField) {
+      currentField.updateStreamlines(dt, elapsed);
+    }
+
+    if (!paused && gameState === "playing") {
       elapsed += dt;
-      const cfg = ARENA_CONFIGS[activeLevelId];
       if (currentField) {
-        currentField.updateStreamlines(dt, elapsed);
         routeRecalcTimer += dt;
         if (routeRecalcTimer >= 0.35) {
           routeRecalcTimer = 0;
@@ -2267,7 +2273,14 @@
         });
       }
       if (checkpointSystem && player) {
-        checkpointSystem.update(dt, player, elapsed, currentField, optimalRoute, collisionsFx, onGameEvent);
+        checkpointSystem.update(dt, player, elapsed, currentField, optimalRoute, collisionsFx, (evt) => {
+          if (evt && evt.type === "finish") {
+            gameState = "won";
+            if (player) player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
+            if (onStateChange) onStateChange({ running, paused, gameState, level: cfg });
+          }
+          if (onGameEvent) onGameEvent(evt);
+        });
       }
       if (tutorialCoach && player) {
         tutorialCoach.update(dt, player, elapsed, currentField, checkpointSystem, collisionsFx, onGameEvent);
@@ -2275,6 +2288,26 @@
       if (collisionsFx) {
         collisionsFx.update(dt);
       }
+
+      // Check lose condition: countdown timer expired before finishing all laps
+      const limit = cfg.timeLimit || 90;
+      if (gameState === "playing" && elapsed >= limit) {
+        elapsed = limit;
+        gameState = "lost";
+        if (player) player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
+        if (onGameEvent) {
+          onGameEvent({
+            type: "lose",
+            reason: "TIME EXPIRED",
+            levelId: activeLevelId,
+            levelName: cfg.name,
+            progress: checkpointSystem ? checkpointSystem.getSnapshot() : null,
+          });
+        }
+        if (onStateChange) onStateChange({ running, paused, gameState, level: cfg });
+        if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+      }
+
       hudEmitTimer += dt;
       if (onHudUpdate && hudEmitTimer >= 0.06) {
         hudEmitTimer = 0;
@@ -2305,6 +2338,7 @@
     return {
       elapsed,
       paused,
+      gameState,
       levelId: activeLevelId,
       boat,
       route,
@@ -2353,17 +2387,32 @@
       elapsed = 0;
       hudEmitTimer = 0;
       paused = false;
+      gameState = "start";
       running = true;
       lastTimestamp = performance.now();
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(loop);
       if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
-      if (onStateChange) onStateChange({ running, paused, level: ARENA_CONFIGS[activeLevelId] });
+      if (onStateChange) onStateChange({ running, paused, gameState, level: ARENA_CONFIGS[activeLevelId] });
+    },
+
+    beginRace() {
+      if (gameState !== "start") return;
+      gameState = "playing";
+      paused = false;
+      lastTimestamp = performance.now();
+      if (onStateChange) onStateChange({ running, paused, gameState, level: ARENA_CONFIGS[activeLevelId] });
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+    },
+
+    getGameState() {
+      return gameState;
     },
 
     stop() {
       running = false;
       paused = false;
+      gameState = "start";
       if (player) {
         player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
       }
@@ -2371,24 +2420,27 @@
         cancelAnimationFrame(rafId);
         rafId = null;
       }
-      if (onStateChange) onStateChange({ running, paused, level: ARENA_CONFIGS[activeLevelId] });
+      if (onStateChange) onStateChange({ running, paused, gameState, level: ARENA_CONFIGS[activeLevelId] });
     },
 
     setLevel(levelId) {
       rebuildArena(levelId);
       elapsed = 0;
+      paused = false;
+      gameState = "start";
       if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
       if (!running) render(0);
-      if (onStateChange) onStateChange({ running, paused, level: ARENA_CONFIGS[activeLevelId] });
+      if (onStateChange) onStateChange({ running, paused, gameState, level: ARENA_CONFIGS[activeLevelId] });
     },
 
     togglePause() {
-      if (!running) return false;
+      if (!running || (gameState !== "playing" && gameState !== "paused")) return false;
       paused = !paused;
+      gameState = paused ? "paused" : "playing";
       if (paused && player) {
         player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
       }
-      if (onStateChange) onStateChange({ running, paused, level: ARENA_CONFIGS[activeLevelId] });
+      if (onStateChange) onStateChange({ running, paused, gameState, level: ARENA_CONFIGS[activeLevelId] });
       return paused;
     },
 
@@ -2419,6 +2471,9 @@
       if (tutorialCoach) tutorialCoach.reset();
       if (collisionsFx) collisionsFx.clear();
       elapsed = 0;
+      paused = false;
+      gameState = "playing";
+      if (onStateChange) onStateChange({ running, paused, gameState, level: ARENA_CONFIGS[activeLevelId] });
       if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
       if (!running || paused) render(0);
     },
