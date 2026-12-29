@@ -617,7 +617,7 @@
     };
     if (!player || !context) return summary;
 
-    const { cfg, trackSamples, obstacles, rivals, time = 0 } = context;
+    const { cfg, trackSamples, obstacles, rivals, movingHazards, time = 0 } = context;
     const radius = player.sprite ? player.sprite.hitboxRadius || 14 : 14;
     const pW = player.sprite && player.sprite.collisionBox ? player.sprite.collisionBox.width : 42;
     const pH = player.sprite && player.sprite.collisionBox ? player.sprite.collisionBox.height : 22;
@@ -945,6 +945,50 @@
           const cy = (player.y + r.y) * 0.5;
           const drain = impactSpeed > 135 ? 6 : impactSpeed > 80 ? 3 : 0;
           triggerImpactFX(player, fx, "sprite", cx, cy, sat.nx, sat.ny, impactSpeed, drain, onEvent);
+        }
+      }
+    }
+
+    // 6. Moving Hazards (Sweeping Barriers, Patrol Mines, Rotating Turbines)
+    if (movingHazards && movingHazards.length) {
+      for (const h of movingHazards) {
+        let hit = { hit: false, depth: 0, nx: 0, ny: 0 };
+        if (h.type === "patrol") {
+          hit = testCircleCircle(player.x, player.y, radius, h.x, h.y, h.radius);
+        } else {
+          hit = testCircleOrientedRect(player.x, player.y, radius, h.x, h.y, h.length, h.thickness, h.rot);
+        }
+        if (!hit.hit) continue;
+
+        const spd = applyImpulseAndBounce(player, hit.nx, hit.ny, hit.depth, 0.58, 0.14);
+        // Add moving hazard knockback momentum
+        player.vx += (h.vx || 0) * 0.45 + hit.nx * 36;
+        player.vy += (h.vy || 0) * 0.45 + hit.ny * 36;
+        player.speed = Math.hypot(player.vx, player.vy);
+        h.hitFlash = 1.0;
+
+        summary.obstacleHit = true;
+        summary.hitCount++;
+
+        if ((player.wallCooldown || 0) <= 0 && (player.invulnTimer || 0) <= 0) {
+          player.wallCooldown = 0.45;
+          const drain = h.drain || 15;
+          player.current = Math.max(0, player.current - drain);
+          player.hitFlash = 1.0;
+          const label = h.type === "patrol" ? `MINE HIT -${drain}%` : h.type === "turbine" ? `TURBINE -${drain}%` : `BARRIER -${drain}%`;
+          fx.spawnBurst(player.x - hit.nx * radius, player.y - hit.ny * radius, {
+            count: 14,
+            color: "#ff4d6d",
+            colorAlt: "#ffb300",
+            speedMin: 70,
+            speedMax: 210,
+            kind: "spark",
+          });
+          fx.spawnRing(player.x, player.y, "#ff4d6d", 52, 2.8);
+          fx.spawnPopup(player.x, player.y - 24, label, "#ff8fa3", 0.95);
+          fx.addShake(7.5, 0.28);
+          fx.addFlash("#ff4d6d", 0.28);
+          if (onEvent) onEvent({ type: "collision", kind: "hazard", hazardType: h.type, drain, impactSpeed: spd });
         }
       }
     }

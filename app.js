@@ -564,6 +564,8 @@
       if (evt.kind === "arc") {
         playUiTone(190, 0.22, "sawtooth", 0.08);
         setTimeout(() => playUiTone(125, 0.16, "square", 0.05), 60);
+      } else if (evt.kind === "hazard") {
+        playUiTone(210, 0.14, "sawtooth", 0.075);
       } else if (evt.kind === "sprite") {
         playUiTone(280, 0.09, "triangle", 0.065);
       } else if (evt.kind === "obstacle") {

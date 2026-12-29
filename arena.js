@@ -220,6 +220,10 @@
       chargePads: [0.16, 0.56, 0.85],
       liveLane: { start: 0.34, end: 0.49 },
       arcGates: [],
+      movingHazards: [
+        { id: "l1-sw1", type: "sweeper", u: 0.26, amp: 34, speed: 1.05, phase: 0, pattern: "sine", length: 30, thickness: 9, drain: 12 },
+        { id: "l1-pt1", type: "patrol", u: 0.72, amp: 28, speed: 1.15, phase: 1.2, pattern: "orbit", radius: 10, drain: 14 },
+      ],
       currents: {
         ambient: { strength: 22, pulseAmp: 0.2, pulseFreq: 0.65 },
         globalTide: { amp: 0.16, freq: 0.36, phase: 0 },
@@ -410,6 +414,12 @@
       chargePads: [0.18, 0.56, 0.87],
       liveLane: { start: 0.30, end: 0.43 },
       arcGates: [0.09, 0.48, 0.72],
+      movingHazards: [
+        { id: "l2-sw1", type: "sweeper", u: 0.24, amp: 32, speed: 1.35, phase: 0, pattern: "pulse", length: 30, thickness: 10, drain: 14 },
+        { id: "l2-tb1", type: "turbine", u: 0.40, lat: 0.0, speed: 1.45, phase: 0.5, length: 42, thickness: 9, spinDir: 1, drain: 16 },
+        { id: "l2-sw2", type: "sweeper", u: 0.62, amp: 32, speed: 1.4, phase: Math.PI, pattern: "pulse", length: 30, thickness: 10, drain: 14 },
+        { id: "l2-pt1", type: "patrol", u: 0.82, amp: 26, speed: 1.5, phase: 0.8, pattern: "figure8", radius: 11, drain: 18 },
+      ],
       currents: {
         ambient: { strength: 28, pulseAmp: 0.24, pulseFreq: 0.78 },
         globalTide: { amp: 0.2, freq: 0.44, phase: 0.8 },
@@ -611,6 +621,14 @@
       chargePads: [0.19, 0.51, 0.81],
       liveLane: { start: 0.23, end: 0.36 },
       arcGates: [0.09, 0.39, 0.64, 0.89],
+      movingHazards: [
+        { id: "l3-sw1", type: "sweeper", u: 0.16, amp: 28, speed: 1.75, phase: 0, pattern: "pulse", length: 28, thickness: 10, drain: 15 },
+        { id: "l3-tb1", type: "turbine", u: 0.31, lat: -0.1, speed: 1.9, phase: 0.4, length: 40, thickness: 9, spinDir: 1, drain: 18 },
+        { id: "l3-sw2", type: "sweeper", u: 0.47, amp: 28, speed: 1.85, phase: Math.PI * 0.6, pattern: "pulse", length: 28, thickness: 10, drain: 15 },
+        { id: "l3-tb2", type: "turbine", u: 0.58, lat: 0.1, speed: 2.0, phase: 1.1, length: 40, thickness: 9, spinDir: -1, drain: 18 },
+        { id: "l3-sw3", type: "sweeper", u: 0.75, amp: 28, speed: 1.95, phase: Math.PI, pattern: "sine", length: 28, thickness: 10, drain: 15 },
+        { id: "l3-pt1", type: "patrol", u: 0.85, amp: 24, speed: 2.05, phase: 0.2, pattern: "figure8", radius: 11, drain: 20 },
+      ],
       currents: {
         ambient: { strength: 38, pulseAmp: 0.3, pulseFreq: 1.05 },
         globalTide: { amp: 0.28, freq: 0.58, phase: 0.4 },
@@ -809,6 +827,7 @@
   let collisionsFx = null;
   let checkpointSystem = null;
   let tutorialCoach = null;
+  let hazardSystem = null;
   let rivals = [];
 
   // ==========================================================
@@ -1092,6 +1111,14 @@
       tutorialCoach = window.TutorialCoach.createCoach(cfg, sampleTrack);
     } else {
       tutorialCoach = null;
+    }
+
+    // Build moving obstacles & computed hazard patterns
+    if (window.MovingHazards) {
+      hazardSystem = window.MovingHazards.createSystem(cfg, sampleTrack);
+      hazardSystem.update(0, 0);
+    } else {
+      hazardSystem = null;
     }
   }
 
@@ -2164,6 +2191,9 @@
     if (tutorialCoach) {
       tutorialCoach.renderWaterGuides(ctx, t);
     }
+    if (hazardSystem) {
+      hazardSystem.render(ctx, t);
+    }
     drawArcGates(cfg, t);
     if (player && window.PlayerBoat) {
       window.PlayerBoat.drawStartBox(ctx, player, t);
@@ -2213,6 +2243,9 @@
       }
       updateRivals(dt, cfg, elapsed);
       updateBuoySprings(dt);
+      if (hazardSystem) {
+        hazardSystem.update(dt, elapsed);
+      }
       if (player && window.PlayerBoat) {
         window.PlayerBoat.update(player, dt, {
           cfg,
@@ -2224,6 +2257,7 @@
           collisionsFx,
           obstacles,
           rivals,
+          movingHazards: hazardSystem ? hazardSystem.hazards : [],
           onEvent: (evt) => {
             if (evt && evt.type === "collision" && checkpointSystem && typeof checkpointSystem.recordCollision === "function") {
               checkpointSystem.recordCollision(evt.kind);
@@ -2404,6 +2438,10 @@
 
     getTutorialCoach() {
       return tutorialCoach;
+    },
+
+    getHazardSystem() {
+      return hazardSystem;
     },
 
     getObstacles() {
