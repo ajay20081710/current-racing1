@@ -1,0 +1,587 @@
+(() => {
+  "use strict";
+
+  const LEVELS = {
+    1: {
+      id: 1,
+      badge: "LEVEL 01 · TIME TRIAL",
+      name: "Capacitor Circuit",
+      previewLabel: "CAPACITOR CIRCUIT",
+      playLabel: "PLAY LEVEL 1",
+      desc: "Wide industrial test circuit with 3 Charge Pads, sweeping drift hairpins, and an outer Live Current Lane. Complete 3 laps solo within 90 seconds to master drift-charging and boost timing.",
+      par: { gold: "65s", silver: "75s", bronze: "90s" },
+      theme: {
+        bgTop: "#0a1426",
+        bgBottom: "#060b16",
+        grid: "rgba(0, 229, 255, 0.08)",
+        road: "#1b283f",
+        roadEdge: "#3a5378",
+        accent: "#00e5ff",
+        accentAlt: "#ffb300",
+        currentGlow: "rgba(0, 229, 255, 0.55)",
+        racers: ["#00e5ff", "#ffd56b"],
+      },
+      // Normalized closed-loop control points (0..1) biased slightly right so left hero text stays clear
+      points: [
+        [0.44, 0.22],
+        [0.64, 0.16],
+        [0.84, 0.24],
+        [0.90, 0.44],
+        [0.79, 0.62],
+        [0.85, 0.81],
+        [0.64, 0.86],
+        [0.45, 0.72],
+        [0.34, 0.56],
+        [0.24, 0.44],
+        [0.30, 0.27],
+      ],
+      trackWidth: 66,
+      chargePads: [0.07, 0.36, 0.71],
+      liveLane: { start: 0.46, end: 0.61 },
+      arcGates: [],
+    },
+    2: {
+      id: 2,
+      badge: "LEVEL 02 · 4-RACER GRID",
+      name: "Volt Foundry",
+      previewLabel: "VOLT FOUNDRY",
+      playLabel: "PLAY LEVEL 2",
+      desc: "Nighttime high-voltage power plant featuring alternating Arc Gates, a tactical split route, and 3 AI racers. Complete 3 laps and finish 1st or 2nd inside 105 seconds.",
+      par: { gold: "78s", silver: "90s", bronze: "105s" },
+      theme: {
+        bgTop: "#141022",
+        bgBottom: "#07060f",
+        grid: "rgba(255, 179, 0, 0.08)",
+        road: "#1f1a2d",
+        roadEdge: "#5c4a73",
+        accent: "#ffb300",
+        accentAlt: "#00e5ff",
+        currentGlow: "rgba(255, 179, 0, 0.55)",
+        racers: ["#ffb300", "#00e5ff", "#ff4d6d", "#4cff9f"],
+      },
+      points: [
+        [0.40, 0.18],
+        [0.60, 0.26],
+        [0.78, 0.16],
+        [0.92, 0.30],
+        [0.82, 0.49],
+        [0.90, 0.71],
+        [0.72, 0.87],
+        [0.54, 0.76],
+        [0.40, 0.86],
+        [0.25, 0.67],
+        [0.34, 0.47],
+        [0.22, 0.31],
+      ],
+      trackWidth: 56,
+      chargePads: [0.14, 0.52, 0.84],
+      liveLane: { start: 0.24, end: 0.38 },
+      arcGates: [0.06, 0.44, 0.66],
+    },
+  };
+
+  let selectedLevel = 1;
+  let soundEnabled = true;
+  let audioCtx = null;
+
+  // UI elements
+  const canvas = document.getElementById("bgCanvas");
+  const ctx = canvas.getContext("2d");
+  const playBtn = document.getElementById("playBtn");
+  const playBtnLabel = document.getElementById("playBtnLabel");
+  const previewName = document.getElementById("previewName");
+  const controlsBtn = document.getElementById("controlsBtn");
+  const rulesBtn = document.getElementById("rulesBtn");
+  const soundToggle = document.getElementById("soundToggle");
+  const soundIconOn = document.getElementById("soundIconOn");
+  const soundIconOff = document.getElementById("soundIconOff");
+  const soundLabel = document.getElementById("soundLabel");
+  const levelCards = Array.from(document.querySelectorAll(".level-card"));
+  const medalCountEl = document.getElementById("medalCount");
+  const bestTimeEl = document.getElementById("bestTimeValue");
+
+  // Launch modal elements
+  const launchKicker = document.getElementById("launchKicker");
+  const launchTitle = document.getElementById("launchTitle");
+  const launchDesc = document.getElementById("launchDesc");
+  const parGold = document.getElementById("parGold");
+  const parSilver = document.getElementById("parSilver");
+  const parBronze = document.getElementById("parBronze");
+
+  // Load saved progress if present
+  try {
+    const saved = JSON.parse(localStorage.getItem("currentRacingProgress") || "{}");
+    if (typeof saved.medals === "number") {
+      medalCountEl.textContent = `${saved.medals} / 6`;
+    }
+    if (typeof saved.bestTime === "string") {
+      bestTimeEl.textContent = saved.bestTime;
+    }
+  } catch {
+    // Ignore storage errors
+  }
+
+  // Synthesized subtle UI audio (no external assets)
+  function playUiTone(freq = 520, duration = 0.06, type = "triangle", gainPeak = 0.045) {
+    if (!soundEnabled) return;
+    try {
+      if (!audioCtx) {
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        if (!AudioContextClass) return;
+        audioCtx = new AudioContextClass();
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(freq * 1.25, audioCtx.currentTime + duration);
+      gain.gain.setValueAtTime(0.0001, audioCtx.currentTime);
+      gain.gain.linearRampToValueAtTime(gainPeak, audioCtx.currentTime + 0.01);
+      gain.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + duration + 0.01);
+    } catch {
+      // Ignore audio errors
+    }
+  }
+
+  // Modals
+  function openModal(id) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    closeAllModals();
+    el.classList.remove("hidden");
+    playUiTone(460, 0.07, "sine", 0.04);
+  }
+
+  function closeAllModals() {
+    document.querySelectorAll(".modal").forEach((m) => m.classList.add("hidden"));
+  }
+
+  function hasOpenModal() {
+    return Array.from(document.querySelectorAll(".modal")).some((m) => !m.classList.contains("hidden"));
+  }
+
+  document.querySelectorAll("[data-close]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      closeAllModals();
+      playUiTone(340, 0.05, "sine", 0.03);
+    });
+  });
+
+  // Level Selection
+  function selectLevel(id, silent = false) {
+    if (!LEVELS[id]) return;
+    selectedLevel = id;
+    const cfg = LEVELS[id];
+
+    levelCards.forEach((card) => {
+      const active = Number(card.dataset.level) === id;
+      card.classList.toggle("is-selected", active);
+      card.setAttribute("aria-pressed", String(active));
+    });
+
+    playBtnLabel.textContent = cfg.playLabel;
+    previewName.textContent = cfg.previewLabel;
+    if (!silent) playUiTone(id === 1 ? 520 : 420, 0.07, "triangle", 0.05);
+    rebuildTrackCache();
+  }
+
+  levelCards.forEach((card) => {
+    card.addEventListener("click", () => selectLevel(Number(card.dataset.level)));
+  });
+
+  playBtn.addEventListener("click", () => {
+    const cfg = LEVELS[selectedLevel];
+    launchKicker.textContent = `${cfg.badge} · BRIEFING`;
+    launchTitle.textContent = cfg.name;
+    launchDesc.textContent = cfg.desc;
+    parGold.textContent = cfg.par.gold;
+    parSilver.textContent = cfg.par.silver;
+    parBronze.textContent = cfg.par.bronze;
+    openModal("launchModal");
+  });
+
+  controlsBtn.addEventListener("click", () => openModal("controlsModal"));
+  rulesBtn.addEventListener("click", () => openModal("rulesModal"));
+
+  soundToggle.addEventListener("click", () => {
+    soundEnabled = !soundEnabled;
+    soundToggle.setAttribute("aria-pressed", String(soundEnabled));
+    soundToggle.title = soundEnabled ? "Sound: ON" : "Sound: OFF";
+    soundLabel.textContent = soundEnabled ? "SFX ON" : "SFX OFF";
+    soundIconOn.classList.toggle("hidden", !soundEnabled);
+    soundIconOff.classList.toggle("hidden", soundEnabled);
+    if (soundEnabled) playUiTone(640, 0.07, "sine", 0.045);
+  });
+
+  // Keyboard shortcuts
+  window.addEventListener("keydown", (e) => {
+    if (e.key === "Escape" && hasOpenModal()) {
+      closeAllModals();
+      playUiTone(340, 0.05, "sine", 0.03);
+      return;
+    }
+    if (hasOpenModal()) return;
+    if (e.key === "1") selectLevel(1);
+    if (e.key === "2") selectLevel(2);
+    if (e.key === "Enter") {
+      if (document.activeElement === document.body) playBtn.click();
+    }
+  });
+
+  // ==========================================================
+  // Live Animated Circuit Preview Canvas
+  // ==========================================================
+  let width = 0;
+  let height = 0;
+  let dpr = 1;
+  let sampledTrack = [];
+  let racers = [];
+  let sparks = [];
+  let lastTime = performance.now();
+
+  function catmullRom(p0, p1, p2, p3, t) {
+    const t2 = t * t;
+    const t3 = t2 * t;
+    return [
+      0.5 *
+        (2 * p1[0] +
+          (-p0[0] + p2[0]) * t +
+          (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 +
+          (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3),
+      0.5 *
+        (2 * p1[1] +
+          (-p0[1] + p2[1]) * t +
+          (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 +
+          (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3),
+    ];
+  }
+
+  function buildClosedSpline(points, stepsPerSeg = 18) {
+    const n = points.length;
+    const out = [];
+    for (let i = 0; i < n; i++) {
+      const p0 = points[(i - 1 + n) % n];
+      const p1 = points[i];
+      const p2 = points[(i + 1) % n];
+      const p3 = points[(i + 2) % n];
+      for (let s = 0; s < stepsPerSeg; s++) {
+        const pt = catmullRom(p0, p1, p2, p3, s / stepsPerSeg);
+        out.push({ x: pt[0] * width, y: pt[1] * height });
+      }
+    }
+    return out;
+  }
+
+  function sampleAt(u) {
+    const len = sampledTrack.length;
+    if (!len) return { x: 0, y: 0, angle: 0, nx: 0, ny: 0 };
+    const norm = ((u % 1) + 1) % 1;
+    const f = norm * len;
+    const i0 = Math.floor(f) % len;
+    const i1 = (i0 + 1) % len;
+    const frac = f - Math.floor(f);
+    const a = sampledTrack[i0];
+    const b = sampledTrack[i1];
+    const x = a.x + (b.x - a.x) * frac;
+    const y = a.y + (b.y - a.y) * frac;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const angle = Math.atan2(dy, dx);
+    const mag = Math.hypot(dx, dy) || 1;
+    return { x, y, angle, nx: -dy / mag, ny: dx / mag };
+  }
+
+  function rebuildTrackCache() {
+    const cfg = LEVELS[selectedLevel];
+    sampledTrack = buildClosedSpline(cfg.points, 20);
+    racers = cfg.theme.racers.map((color, idx) => ({
+      u: (idx * 0.14 + 0.05) % 1,
+      speed: 0.068 + idx * 0.006 + (idx === 0 ? 0.008 : 0),
+      lane: (idx % 2 === 0 ? -1 : 1) * (cfg.trackWidth * 0.19),
+      color,
+      trail: [],
+    }));
+    sparks = [];
+  }
+
+  function resize() {
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    width = window.innerWidth;
+    height = window.innerHeight;
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    rebuildTrackCache();
+  }
+
+  function drawGrid(theme, time) {
+    const grad = ctx.createLinearGradient(0, 0, 0, height);
+    grad.addColorStop(0, theme.bgTop);
+    grad.addColorStop(1, theme.bgBottom);
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, width, height);
+
+    const step = 48;
+    const driftX = (time * 10) % step;
+    const driftY = (time * 6) % step;
+
+    ctx.strokeStyle = theme.grid;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    for (let x = -step; x <= width + step; x += step) {
+      ctx.moveTo(x + driftX, 0);
+      ctx.lineTo(x + driftX, height);
+    }
+    for (let y = -step; y <= height + step; y += step) {
+      ctx.moveTo(0, y + driftY);
+      ctx.lineTo(width, y + driftY);
+    }
+    ctx.stroke();
+  }
+
+  function traceTrackPath() {
+    if (!sampledTrack.length) return;
+    ctx.beginPath();
+    ctx.moveTo(sampledTrack[0].x, sampledTrack[0].y);
+    for (let i = 1; i < sampledTrack.length; i++) {
+      ctx.lineTo(sampledTrack[i].x, sampledTrack[i].y);
+    }
+    ctx.closePath();
+  }
+
+  function drawTrack(cfg, time) {
+    const tw = cfg.trackWidth * (Math.min(width, 1400) / 1280);
+    const { theme } = cfg;
+
+    // Outer ambient glow
+    ctx.save();
+    traceTrackPath();
+    ctx.lineJoin = "round";
+    ctx.lineCap = "round";
+    ctx.strokeStyle = theme.currentGlow;
+    ctx.lineWidth = tw + 22;
+    ctx.globalAlpha = 0.16;
+    ctx.stroke();
+    ctx.restore();
+
+    // Shoulder / barrier rim
+    traceTrackPath();
+    ctx.lineJoin = "round";
+    ctx.strokeStyle = theme.roadEdge;
+    ctx.lineWidth = tw + 10;
+    ctx.stroke();
+
+    // Main asphalt surface
+    traceTrackPath();
+    ctx.strokeStyle = theme.road;
+    ctx.lineWidth = tw;
+    ctx.stroke();
+
+    // Animated dashed centerline
+    ctx.save();
+    traceTrackPath();
+    ctx.strokeStyle = "rgba(255,255,255,0.18)";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([14, 18]);
+    ctx.lineDashOffset = -time * 42;
+    ctx.stroke();
+    ctx.restore();
+
+    // Live Current Lane highlight
+    if (cfg.liveLane) {
+      const start = Math.floor(cfg.liveLane.start * sampledTrack.length);
+      const end = Math.floor(cfg.liveLane.end * sampledTrack.length);
+      ctx.save();
+      ctx.beginPath();
+      for (let i = start; i <= end; i++) {
+        const s = sampleAt(i / sampledTrack.length);
+        const lx = s.x + s.nx * (tw * 0.28);
+        const ly = s.y + s.ny * (tw * 0.28);
+        if (i === start) ctx.moveTo(lx, ly);
+        else ctx.lineTo(lx, ly);
+      }
+      ctx.strokeStyle = theme.accent;
+      ctx.lineWidth = 9;
+      ctx.lineCap = "round";
+      ctx.shadowColor = theme.accent;
+      ctx.shadowBlur = 18;
+      ctx.globalAlpha = 0.65 + Math.sin(time * 5) * 0.2;
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    // Charge Pads
+    cfg.chargePads.forEach((u, idx) => {
+      const s = sampleAt(u);
+      const pulse = 0.65 + 0.35 * Math.sin(time * 4.5 + idx * 1.3);
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      ctx.fillStyle = `rgba(0, 229, 255, ${0.22 + pulse * 0.26})`;
+      ctx.strokeStyle = "#7cf7ff";
+      ctx.lineWidth = 2;
+      ctx.shadowColor = "#00e5ff";
+      ctx.shadowBlur = 14;
+      ctx.fillRect(-14, -tw * 0.36, 28, tw * 0.72);
+      ctx.strokeRect(-14, -tw * 0.36, 28, tw * 0.72);
+
+      // Chevron inside pad
+      ctx.beginPath();
+      ctx.moveTo(-5, -8);
+      ctx.lineTo(5, 0);
+      ctx.lineTo(-5, 8);
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    });
+
+    // Alternating Arc Gates (Level 2)
+    cfg.arcGates.forEach((u, idx) => {
+      const s = sampleAt(u);
+      const cycle = (time * 0.8 + idx * 0.7) % 2.5;
+      const isHot = cycle > 1.35;
+      const isWarning = cycle > 0.85 && cycle <= 1.35;
+      ctx.save();
+      ctx.translate(s.x, s.y);
+      ctx.rotate(s.angle);
+      if (isHot || isWarning) {
+        ctx.beginPath();
+        ctx.moveTo(0, -tw * 0.48);
+        if (isHot) {
+          for (let y = -tw * 0.35; y < tw * 0.45; y += 9) {
+            ctx.lineTo((Math.random() - 0.5) * 9, y);
+          }
+        }
+        ctx.lineTo(0, tw * 0.48);
+        ctx.strokeStyle = isHot ? "#ff4d6d" : "rgba(255, 179, 0, 0.75)";
+        ctx.lineWidth = isHot ? 3.5 : 2;
+        ctx.shadowColor = isHot ? "#ff4d6d" : "#ffb300";
+        ctx.shadowBlur = isHot ? 18 : 8;
+        ctx.stroke();
+      }
+      // Pylon caps
+      ctx.fillStyle = "#ffe29a";
+      ctx.beginPath();
+      ctx.arc(0, -tw * 0.52, 4.5, 0, Math.PI * 2);
+      ctx.arc(0, tw * 0.52, 4.5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Start / Finish line
+    const sf = sampleAt(0);
+    ctx.save();
+    ctx.translate(sf.x, sf.y);
+    ctx.rotate(sf.angle);
+    const cells = 8;
+    const cellH = tw / cells;
+    for (let r = 0; r < 2; r++) {
+      for (let c = 0; c < cells; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "rgba(255,255,255,0.9)" : "rgba(10,16,28,0.9)";
+        ctx.fillRect(-7 + r * 7, -tw / 2 + c * cellH, 7, cellH);
+      }
+    }
+    ctx.restore();
+  }
+
+  function updateAndDrawRacers(dt) {
+    const scale = Math.min(width, 1400) / 1280;
+    racers.forEach((r) => {
+      r.u = (r.u + r.speed * dt) % 1;
+      const s = sampleAt(r.u);
+      const x = s.x + s.nx * r.lane * scale;
+      const y = s.y + s.ny * r.lane * scale;
+
+      r.trail.push({ x, y });
+      if (r.trail.length > 26) r.trail.shift();
+
+      if (Math.random() < 0.35) {
+        sparks.push({
+          x,
+          y,
+          vx: -Math.cos(s.angle) * (40 + Math.random() * 60) + (Math.random() - 0.5) * 40,
+          vy: -Math.sin(s.angle) * (40 + Math.random() * 60) + (Math.random() - 0.5) * 40,
+          life: 0.32 + Math.random() * 0.25,
+          maxLife: 0.57,
+          color: r.color,
+        });
+      }
+
+      // Draw light trail
+      for (let i = 1; i < r.trail.length; i++) {
+        const a = r.trail[i - 1];
+        const b = r.trail[i];
+        const alpha = (i / r.trail.length) * 0.55;
+        ctx.strokeStyle = r.color;
+        ctx.globalAlpha = alpha;
+        ctx.lineWidth = (i / r.trail.length) * 6;
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.stroke();
+      }
+      ctx.globalAlpha = 1;
+
+      // Draw electric craft body
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(s.angle);
+      ctx.shadowColor = r.color;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = r.color;
+      ctx.beginPath();
+      ctx.moveTo(14 * scale, 0);
+      ctx.lineTo(-9 * scale, -7 * scale);
+      ctx.lineTo(-5 * scale, 0);
+      ctx.lineTo(-9 * scale, 7 * scale);
+      ctx.closePath();
+      ctx.fill();
+
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath();
+      ctx.arc(3 * scale, 0, 2.3 * scale, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    });
+
+    // Sparks
+    for (let i = sparks.length - 1; i >= 0; i--) {
+      const p = sparks[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        sparks.splice(i, 1);
+        continue;
+      }
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
+      ctx.fillStyle = p.color;
+      ctx.fillRect(p.x - 1.5, p.y - 1.5, 3, 3);
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    const t = now / 1000;
+    const cfg = LEVELS[selectedLevel];
+
+    drawGrid(cfg.theme, t);
+    drawTrack(cfg, t);
+    updateAndDrawRacers(dt);
+
+    requestAnimationFrame(frame);
+  }
+
+  window.addEventListener("resize", resize);
+  resize();
+  selectLevel(1, true);
+  requestAnimationFrame(frame);
+})();

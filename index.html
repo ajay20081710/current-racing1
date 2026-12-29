@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Current Racing — Main Screen</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Full-bleed live animated circuit preview -->
+  <canvas id="bgCanvas" aria-hidden="true"></canvas>
+  <div class="vignette" aria-hidden="true"></div>
+  <div class="scanlines" aria-hidden="true"></div>
+
+  <!-- Main Game Screen Shell -->
+  <main class="screen" id="mainScreen">
+    <!-- Top Utility Bar -->
+    <header class="topbar">
+      <div class="status-group">
+        <span class="pill pill--live">
+          <span class="dot"></span>
+          GRID ONLINE
+        </span>
+        <span class="pill pill--muted" id="profileStat">
+          MEDALS <strong id="medalCount">0 / 6</strong>
+        </span>
+        <span class="pill pill--muted" id="bestTimeStat">
+          BEST <strong id="bestTimeValue">--:--</strong>
+        </span>
+      </div>
+
+      <div class="utility-actions">
+        <button class="icon-btn" id="soundToggle" type="button" aria-label="Toggle sound effects" aria-pressed="true" title="Sound: ON">
+          <svg class="icon" id="soundIconOn" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path>
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path>
+          </svg>
+          <svg class="icon hidden" id="soundIconOff" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon>
+            <line x1="23" y1="9" x2="17" y2="15"></line>
+            <line x1="17" y1="9" x2="23" y2="15"></line>
+          </svg>
+          <span id="soundLabel">SFX ON</span>
+        </button>
+      </div>
+    </header>
+
+    <!-- Hero Title & Primary Actions -->
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow">ELECTRIC CIRCUIT ARCADE RACER</p>
+        <h1 class="title">
+          <span class="title-accent">CURRENT</span>
+          <span class="title-main">RACING</span>
+        </h1>
+        <p class="tagline">
+          Ride live power lanes. Drift to recharge. Surge past the grid.
+        </p>
+
+        <div class="energy-strip" aria-hidden="true">
+          <div class="energy-fill"></div>
+        </div>
+
+        <div class="cta-row">
+          <button class="btn btn--primary" id="playBtn" type="button">
+            <span class="btn-glow"></span>
+            <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+              <polygon points="6 4 20 12 6 20 6 4"></polygon>
+            </svg>
+            <span id="playBtnLabel">PLAY LEVEL 1</span>
+          </button>
+
+          <button class="btn btn--secondary" id="controlsBtn" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="2" y="6" width="20" height="12" rx="2"></rect>
+              <path d="M6 12h4"></path>
+              <path d="M8 10v4"></path>
+              <circle cx="15.5" cy="11" r="1"></circle>
+              <circle cx="17.5" cy="13" r="1"></circle>
+            </svg>
+            CONTROLS
+          </button>
+
+          <button class="btn btn--secondary" id="rulesBtn" type="button">
+            <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"></path>
+              <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"></path>
+            </svg>
+            RULES
+          </button>
+        </div>
+      </div>
+
+      <!-- Level Selector Panel -->
+      <aside class="level-panel" aria-label="Select track">
+        <div class="panel-header">
+          <span class="panel-kicker">SELECT CIRCUIT</span>
+          <span class="panel-hint">Keys 1 / 2 · Enter to Race</span>
+        </div>
+
+        <div class="level-list">
+          <button class="level-card is-selected" type="button" data-level="1" id="levelCard1">
+            <div class="level-card__top">
+              <span class="level-badge level-badge--l1">LEVEL 01</span>
+              <span class="level-mode">TIME TRIAL</span>
+            </div>
+            <h2 class="level-name">Capacitor Circuit</h2>
+            <p class="level-desc">
+              Wide solar test track with charge pads, sweeping drift hairpins, and an outer live current lane.
+            </p>
+            <div class="level-meta">
+              <span><strong>3</strong> LAPS</span>
+              <span><strong>90s</strong> LIMIT</span>
+              <span><strong>0</strong> ARCS</span>
+              <span class="level-medal" id="l1Medal">GOLD 65s</span>
+            </div>
+          </button>
+
+          <button class="level-card" type="button" data-level="2" id="levelCard2">
+            <div class="level-card__top">
+              <span class="level-badge level-badge--l2">LEVEL 02</span>
+              <span class="level-mode">4-RACER GRID</span>
+            </div>
+            <h2 class="level-name">Volt Foundry</h2>
+            <p class="level-desc">
+              High-voltage night plant with split routes, alternating arc gates, and 3 AI rivals fighting for podium.
+            </p>
+            <div class="level-meta">
+              <span><strong>3</strong> LAPS</span>
+              <span><strong>105s</strong> LIMIT</span>
+              <span><strong>3</strong> AI</span>
+              <span class="level-medal" id="l2Medal">GOLD 78s</span>
+            </div>
+          </button>
+        </div>
+      </aside>
+    </section>
+
+    <!-- Bottom HUD Strip -->
+    <footer class="bottombar">
+      <div class="track-telemetry">
+        <span class="telemetry-item">
+          <span class="telemetry-label">ACTIVE PREVIEW</span>
+          <strong id="previewName">CAPACITOR CIRCUIT</strong>
+        </span>
+        <span class="telemetry-divider"></span>
+        <span class="telemetry-item">
+          <span class="telemetry-label">CURRENT SYSTEM</span>
+          <strong>DRIFT +12%/s · PAD +20% · BOOST -30%/s</strong>
+        </span>
+      </div>
+
+      <div class="key-hints">
+        <span><kbd>WASD</kbd> / <kbd>ARROWS</kbd> Drive</span>
+        <span><kbd>SHIFT</kbd> Drift</span>
+        <span><kbd>SPACE</kbd> Boost</span>
+      </div>
+    </footer>
+  </main>
+
+  <!-- Controls Modal -->
+  <div class="modal hidden" id="controlsModal" role="dialog" aria-modal="true" aria-labelledby="controlsTitle">
+    <div class="modal-backdrop" data-close="controlsModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="modal-kicker">INPUT MAPPING</p>
+          <h2 class="modal-title" id="controlsTitle">Player Controls</h2>
+        </div>
+        <button class="close-btn" type="button" data-close="controlsModal" aria-label="Close controls">&times;</button>
+      </div>
+
+      <div class="controls-grid">
+        <div class="control-row">
+          <span class="control-action">Accelerate</span>
+          <span class="control-keys"><kbd>W</kbd> or <kbd>↑</kbd></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Brake / Reverse</span>
+          <span class="control-keys"><kbd>S</kbd> or <kbd>↓</kbd></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Steer Left / Right</span>
+          <span class="control-keys"><kbd>A</kbd> <kbd>D</kbd> or <kbd>←</kbd> <kbd>→</kbd></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Drift (Charges Current)</span>
+          <span class="control-keys"><kbd>Shift</kbd> or <kbd>C</kbd></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Overdrive Boost (Requires ≥15%)</span>
+          <span class="control-keys"><kbd>Space</kbd> or <kbd>X</kbd></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Respawn at Checkpoint</span>
+          <span class="control-keys"><kbd>R</kbd> <small>(+1.5s penalty)</small></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Pause / Restart</span>
+          <span class="control-keys"><kbd>Esc</kbd> or <kbd>P</kbd></span>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn--primary btn--compact" type="button" data-close="controlsModal">GOT IT</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Rules Modal -->
+  <div class="modal hidden" id="rulesModal" role="dialog" aria-modal="true" aria-labelledby="rulesTitle">
+    <div class="modal-backdrop" data-close="rulesModal"></div>
+    <div class="modal-card">
+      <div class="modal-header">
+        <div>
+          <p class="modal-kicker">RACE PROTOCOL</p>
+          <h2 class="modal-title" id="rulesTitle">Objectives &amp; Rules</h2>
+        </div>
+        <button class="close-btn" type="button" data-close="rulesModal" aria-label="Close rules">&times;</button>
+      </div>
+
+      <div class="rules-grid">
+        <div class="rule-block">
+          <h3>Primary Objective</h3>
+          <p>Complete <strong>3 ordered laps</strong> before the timer expires. In Level 2, finish <strong>1st or 2nd</strong> against 3 AI racers.</p>
+        </div>
+        <div class="rule-block">
+          <h3>Current Meter (0–100%)</h3>
+          <p>Powers Overdrive Boost and normal top speed. At <strong>0%</strong>, your craft enters <strong>Limp Mode</strong> (~55% speed) until recharged.</p>
+        </div>
+        <div class="rule-block">
+          <h3>Charging Sources</h3>
+          <p><strong>Charge Pads</strong> (+20% instant), <strong>Live Current Lanes</strong> (+15%/s), and <strong>Drifting</strong> (+12%/s + mini-surge on clean exit).</p>
+        </div>
+        <div class="rule-block">
+          <h3>Hazards &amp; Penalties</h3>
+          <p>Hard wall hits drain <strong>10%</strong> Current. Active <strong>Arc Gates</strong> cause a short-circuit (<strong>-25%</strong> Current + 0.8s stall).</p>
+        </div>
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn--primary btn--compact" type="button" data-close="rulesModal">READY</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Pre-Race Briefing Modal (Launch Placeholder Ready for Level Implementation) -->
+  <div class="modal hidden" id="launchModal" role="dialog" aria-modal="true" aria-labelledby="launchTitle">
+    <div class="modal-backdrop" data-close="launchModal"></div>
+    <div class="modal-card modal-card--narrow">
+      <div class="modal-header">
+        <div>
+          <p class="modal-kicker" id="launchKicker">LEVEL 01 · READY</p>
+          <h2 class="modal-title" id="launchTitle">Capacitor Circuit</h2>
+        </div>
+        <button class="close-btn" type="button" data-close="launchModal" aria-label="Close launch briefing">&times;</button>
+      </div>
+
+      <p class="launch-desc" id="launchDesc"></p>
+
+      <div class="par-grid" id="parGrid">
+        <div class="par-item par-item--gold">
+          <span>GOLD</span>
+          <strong id="parGold">65s</strong>
+        </div>
+        <div class="par-item par-item--silver">
+          <span>SILVER</span>
+          <strong id="parSilver">75s</strong>
+        </div>
+        <div class="par-item par-item--bronze">
+          <span>BRONZE</span>
+          <strong id="parBronze">90s</strong>
+        </div>
+      </div>
+
+      <div class="launch-note">
+        Gameplay track screen is not connected yet. Main menu, live circuit preview, level selection, controls, and rules are ready to wire into the playable race loop.
+      </div>
+
+      <div class="modal-footer">
+        <button class="btn btn--secondary btn--compact" type="button" data-close="launchModal">BACK TO MENU</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="app.js"></script>
+</body>
+</html>
