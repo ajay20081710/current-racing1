@@ -104,6 +104,17 @@
   const gameParSilver = document.getElementById("gameParSilver");
   const gameParBronze = document.getElementById("gameParBronze");
   const hudCanvasDims = document.getElementById("hudCanvasDims");
+  const hudTimer = document.getElementById("hudTimer");
+  const hudSpeed = document.getElementById("hudSpeed");
+  const hudCurrentFill = document.getElementById("hudCurrentFill");
+  const hudCurrentVal = document.getElementById("hudCurrentVal");
+  const hudOptLap = document.getElementById("hudOptLap");
+  const hudRouteSave = document.getElementById("hudRouteSave");
+  const hudFlowArrow = document.getElementById("hudFlowArrow");
+  const hudFlowVal = document.getElementById("hudFlowVal");
+  const hudFlowTier = document.getElementById("hudFlowTier");
+  const toggleCurrentsBtn = document.getElementById("toggleCurrentsBtn");
+  const toggleRouteBtn = document.getElementById("toggleRouteBtn");
   const arenaSwitchBtns = Array.from(document.querySelectorAll(".switch-btn"));
 
   const canvas = document.getElementById("bgCanvas");
@@ -196,12 +207,89 @@
     playUiTone(380, 0.07, "sine", 0.04);
   }
 
+  function formatTimer(seconds) {
+    const mins = Math.floor(seconds / 60);
+    const secs = Math.floor(seconds % 60);
+    const tenths = Math.floor((seconds % 1) * 10);
+    return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}.${tenths}`;
+  }
+
+  function syncOverlayButtons(showVectors, showRoute) {
+    if (toggleCurrentsBtn) {
+      toggleCurrentsBtn.classList.toggle("is-toggled", Boolean(showVectors));
+      toggleCurrentsBtn.setAttribute("aria-pressed", String(Boolean(showVectors)));
+    }
+    if (toggleRouteBtn) {
+      toggleRouteBtn.classList.toggle("is-toggled", Boolean(showRoute));
+      toggleRouteBtn.setAttribute("aria-pressed", String(Boolean(showRoute)));
+    }
+  }
+
+  function updateHudFromTelemetry(snap) {
+    if (!snap) return;
+    if (hudTimer) hudTimer.textContent = formatTimer(snap.elapsed || 0);
+    syncOverlayButtons(snap.showCurrentVectors, snap.showOptimalRoute);
+
+    if (snap.route) {
+      if (hudOptLap) hudOptLap.textContent = `${snap.route.optimalTime.toFixed(1)}s`;
+      if (hudRouteSave) {
+        const saved = snap.route.timeSaved;
+        hudRouteSave.textContent = saved >= 0 ? `(-${saved.toFixed(1)}s)` : `(+${Math.abs(saved).toFixed(1)}s)`;
+        hudRouteSave.classList.toggle("is-gain", saved > 0.2);
+      }
+    }
+
+    if (!snap.boat) return;
+    if (hudSpeed) hudSpeed.textContent = `${snap.boat.speedKnots} KTS`;
+    if (hudCurrentVal) hudCurrentVal.textContent = `${snap.boat.currentPct}%`;
+    if (hudCurrentFill) {
+      hudCurrentFill.style.width = `${snap.boat.currentPct}%`;
+      if (snap.boat.limpMode) {
+        hudCurrentFill.style.background = "linear-gradient(90deg, #ff4d6d, #ff8fa3)";
+      } else if (snap.boat.boosting) {
+        hudCurrentFill.style.background = "linear-gradient(90deg, #ffffff, #00e5ff, #ffb300)";
+      } else if (snap.boat.drifting) {
+        hudCurrentFill.style.background = "linear-gradient(90deg, #00e5ff, #4cff9f)";
+      } else {
+        hudCurrentFill.style.background = "linear-gradient(90deg, var(--cyan), #7ef9ff 60%, var(--lime))";
+      }
+    }
+
+    if (snap.boat.flow) {
+      const f = snap.boat.flow;
+      if (hudFlowArrow) {
+        hudFlowArrow.style.transform = `rotate(${f.dirDeg}deg)`;
+        hudFlowArrow.style.color =
+          f.zoneType === "headwind"
+            ? "#ff5a76"
+            : f.zoneType === "cross"
+              ? "#ffb300"
+              : f.zoneType === "eddy"
+                ? "#c084fc"
+                : f.tierColor;
+      }
+      if (hudFlowVal) hudFlowVal.textContent = `${f.knots} KT`;
+      if (hudFlowTier) {
+        hudFlowTier.textContent = f.effect === "CALM" ? "CALM" : `${f.tier} · ${f.effect}`;
+        hudFlowTier.style.color =
+          f.effect === "AGAINST"
+            ? "#ff5a76"
+            : f.effect === "CROSS"
+              ? "#ffb300"
+              : f.effect === "WITH"
+                ? "#4cff9f"
+                : "#93a7c2";
+      }
+    }
+  }
+
   if (window.WaterArena && gameCanvas) {
     window.WaterArena.init(gameCanvas, {
       levelId: selectedLevel,
       onStateChange: ({ paused }) => {
         if (inGameScreen) setPausedUI(paused);
       },
+      onHudUpdate: updateHudFromTelemetry,
     });
     if (window.ResizeObserver && canvasStageWrap) {
       new ResizeObserver(fitCanvasStage).observe(canvasStageWrap);
@@ -337,15 +425,87 @@
   soundToggle.addEventListener("click", toggleSound);
   if (gameSoundToggle) gameSoundToggle.addEventListener("click", toggleSound);
 
+  if (toggleCurrentsBtn) {
+    toggleCurrentsBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      const on = window.WaterArena.toggleCurrentVectors();
+      syncOverlayButtons(on, window.WaterArena.isOptimalRouteVisible());
+      playUiTone(on ? 580 : 340, 0.06, "sine", 0.04);
+    });
+  }
+
+  if (toggleRouteBtn) {
+    toggleRouteBtn.addEventListener("click", () => {
+      if (!window.WaterArena) return;
+      const on = window.WaterArena.toggleOptimalRoute();
+      syncOverlayButtons(window.WaterArena.isCurrentVectorsVisible(), on);
+      playUiTone(on ? 660 : 360, 0.06, "triangle", 0.04);
+    });
+  }
+
+  // Map keyboard inputs to player boat driving actions
+  function mapKeyToBoatAction(e) {
+    switch (e.code) {
+      case "KeyW":
+      case "ArrowUp":
+        return "up";
+      case "KeyS":
+      case "ArrowDown":
+        return "down";
+      case "KeyA":
+      case "ArrowLeft":
+        return "left";
+      case "KeyD":
+      case "ArrowRight":
+        return "right";
+      case "ShiftLeft":
+      case "ShiftRight":
+      case "KeyC":
+        return "drift";
+      case "Space":
+      case "KeyX":
+        return "boost";
+      default:
+        return null;
+    }
+  }
+
   // Keyboard shortcuts
   window.addEventListener("keydown", (e) => {
     if (inGameScreen) {
+      const action = mapKeyToBoatAction(e);
+      if (action && window.WaterArena) {
+        if (["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "Space"].includes(e.code)) {
+          e.preventDefault();
+        }
+        if (!window.WaterArena.isPaused()) {
+          window.WaterArena.setPlayerInput(action, true);
+        }
+        return;
+      }
       if (e.key === "Escape") {
         returnToMenu();
       } else if (e.key.toLowerCase() === "p") {
         if (window.WaterArena) {
           const nowPaused = window.WaterArena.togglePause();
           playUiTone(nowPaused ? 320 : 540, 0.06, "sine", 0.04);
+        }
+      } else if (e.key.toLowerCase() === "r") {
+        if (window.WaterArena) {
+          window.WaterArena.resetPlayer();
+          playUiTone(480, 0.06, "triangle", 0.04);
+        }
+      } else if (e.key.toLowerCase() === "v") {
+        if (window.WaterArena) {
+          const on = window.WaterArena.toggleCurrentVectors();
+          syncOverlayButtons(on, window.WaterArena.isOptimalRouteVisible());
+          playUiTone(on ? 580 : 340, 0.05, "sine", 0.035);
+        }
+      } else if (e.key.toLowerCase() === "o") {
+        if (window.WaterArena) {
+          const on = window.WaterArena.toggleOptimalRoute();
+          syncOverlayButtons(window.WaterArena.isCurrentVectorsVisible(), on);
+          playUiTone(on ? 660 : 360, 0.05, "triangle", 0.035);
         }
       } else if (e.key === "1" || e.key === "2") {
         const id = Number(e.key);
@@ -370,6 +530,17 @@
     if (e.key === "Enter") {
       if (document.activeElement === document.body) playBtn.click();
     }
+  });
+
+  window.addEventListener("keyup", (e) => {
+    const action = mapKeyToBoatAction(e);
+    if (action && window.WaterArena) {
+      window.WaterArena.setPlayerInput(action, false);
+    }
+  });
+
+  window.addEventListener("blur", () => {
+    if (window.WaterArena) window.WaterArena.clearPlayerInput();
   });
 
   // ==========================================================

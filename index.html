@@ -185,6 +185,11 @@
           <span class="hud-label">TIME</span>
           <strong id="hudTimer">00:00.0</strong>
         </div>
+        <div class="hud-pill hud-pill--route" id="hudRoutePill" title="Optimal route estimated lap time & savings vs centerline">
+          <span class="hud-label">OPT LAP</span>
+          <strong id="hudOptLap">--.-s</strong>
+          <span class="route-delta" id="hudRouteSave">(-0.0s)</span>
+        </div>
         <div class="hud-pill hud-pill--dim">
           <span class="hud-label">ARENA</span>
           <strong id="hudCanvasDims">1280 × 720</strong>
@@ -192,6 +197,12 @@
       </div>
 
       <div class="game-topbar__right">
+        <button class="icon-btn is-toggled" id="toggleCurrentsBtn" type="button" aria-pressed="true" title="Toggle water current direction arrows (V)">
+          <span>FLOW</span>
+        </button>
+        <button class="icon-btn is-toggled" id="toggleRouteBtn" type="button" aria-pressed="true" title="Toggle optimal racing route (O)">
+          <span>ROUTE</span>
+        </button>
         <div class="arena-switcher" role="group" aria-label="Switch arena">
           <button class="switch-btn is-active" id="arenaSwitch1" type="button" data-arena="1">L1</button>
           <button class="switch-btn" id="arenaSwitch2" type="button" data-arena="2">L2</button>
@@ -235,6 +246,14 @@
           <span class="hud-label">SPEED</span>
           <strong id="hudSpeed">0 KTS</strong>
         </div>
+        <div class="hud-pill hud-pill--compact hud-pill--flow" id="hudFlowPill">
+          <span class="hud-label">FLOW</span>
+          <span class="flow-compass" aria-hidden="true">
+            <span class="flow-arrow" id="hudFlowArrow">➤</span>
+          </span>
+          <strong id="hudFlowVal">0 KT</strong>
+          <span class="flow-tier" id="hudFlowTier">CALM</span>
+        </div>
       </div>
 
       <div class="game-par-strip">
@@ -245,7 +264,7 @@
 
       <div class="arena-status-note">
         <span class="status-dot"></span>
-        <span>ARENA READY · <kbd>1</kbd>/<kbd>2</kbd> Switch · <kbd>P</kbd> Pause · <kbd>ESC</kbd> Menu</span>
+        <span id="hudPlayerState"><kbd>V</kbd> Flow · <kbd>O</kbd> Route · <kbd>SHIFT</kbd> Drift · <kbd>SPACE</kbd> Boost · <kbd>R</kbd> Reset</span>
       </div>
     </footer>
   </section>
@@ -288,6 +307,14 @@
           <span class="control-keys"><kbd>R</kbd> <small>(+1.5s penalty)</small></span>
         </div>
         <div class="control-row">
+          <span class="control-action">Toggle Current Vector Arrows</span>
+          <span class="control-keys"><kbd>V</kbd></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Toggle Optimal Racing Route</span>
+          <span class="control-keys"><kbd>O</kbd></span>
+        </div>
+        <div class="control-row">
           <span class="control-action">Pause / Restart</span>
           <span class="control-keys"><kbd>Esc</kbd> or <kbd>P</kbd></span>
         </div>
@@ -328,6 +355,10 @@
           <h3>Hazards &amp; Penalties</h3>
           <p>Hard wall hits drain <strong>10%</strong> Current. Active <strong>Arc Gates</strong> cause a short-circuit (<strong>-25%</strong> Current + 0.8s stall).</p>
         </div>
+        <div class="rule-block">
+          <h3>Water Currents &amp; Optimal Route</h3>
+          <p>Track currents shift direction and strength over time: ride <strong style="color:#4cff9f">Jetstreams</strong>, compensate for <strong style="color:#ffb300">Crossflows</strong>, and dodge <strong style="color:#ff5a76">Backflows</strong>. Toggle the calculated minimum-time racing line with <kbd>O</kbd>.</p>
+        </div>
       </div>
 
       <div class="modal-footer">
@@ -336,6 +367,8 @@
     </div>
   </div>
 
+  <script src="currents.js"></script>
+  <script src="player.js"></script>
   <script src="arena.js"></script>
   <script src="app.js"></script>
 </body>

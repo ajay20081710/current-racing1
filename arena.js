@@ -57,9 +57,72 @@
         [228, 268],
       ],
       startU: 0.02,
+      playerStart: { u: 0.002, laneOffset: -18, slot: 0 },
       chargePads: [0.16, 0.56, 0.85],
       liveLane: { start: 0.34, end: 0.49 },
       arcGates: [],
+      currents: {
+        ambient: { strength: 22, pulseAmp: 0.2, pulseFreq: 0.65 },
+        globalTide: { amp: 0.16, freq: 0.36, phase: 0 },
+        zones: [
+          {
+            id: "l1-backflow",
+            name: "BACKFLOW",
+            type: "headwind",
+            start: 0.06,
+            end: 0.22,
+            latMin: -0.95,
+            latMax: 0.15,
+            angleOffset: Math.PI,
+            strength: 86,
+            pulseAmp: 0.22,
+            pulseFreq: 1.15,
+            pulsePhase: 0.3,
+          },
+          {
+            id: "l1-turbo",
+            name: "JETSTREAM",
+            type: "surge",
+            start: 0.33,
+            end: 0.50,
+            latMin: 0.0,
+            latMax: 0.95,
+            angleOffset: 0,
+            strength: 122,
+            pulseAmp: 0.22,
+            pulseFreq: 1.35,
+            pulsePhase: 1.1,
+          },
+          {
+            id: "l1-cross",
+            name: "CROSSFLOW",
+            type: "cross",
+            start: 0.56,
+            end: 0.72,
+            latMin: -0.95,
+            latMax: 0.95,
+            angleOffset: -1.16,
+            strength: 76,
+            pulseAmp: 0.26,
+            pulseFreq: 0.95,
+            pulsePhase: 2.2,
+          },
+          {
+            id: "l1-apex",
+            name: "APEX SLIP",
+            type: "diagonal",
+            start: 0.76,
+            end: 0.93,
+            latMin: -0.95,
+            latMax: 0.32,
+            angleOffset: 0.32,
+            strength: 92,
+            pulseAmp: 0.2,
+            pulseFreq: 1.05,
+            pulsePhase: 3.1,
+          },
+        ],
+      },
       islands: [
         {
           points: [
@@ -184,9 +247,86 @@
         [236, 248],
       ],
       startU: 0.02,
+      playerStart: { u: 0.002, laneOffset: -20, slot: 0 },
       chargePads: [0.18, 0.56, 0.87],
       liveLane: { start: 0.30, end: 0.43 },
       arcGates: [0.09, 0.48, 0.72],
+      currents: {
+        ambient: { strength: 28, pulseAmp: 0.24, pulseFreq: 0.78 },
+        globalTide: { amp: 0.2, freq: 0.44, phase: 0.8 },
+        zones: [
+          {
+            id: "l2-counter",
+            name: "COUNTER-TIDE",
+            type: "headwind",
+            start: 0.05,
+            end: 0.22,
+            latMin: -0.05,
+            latMax: 0.95,
+            angleOffset: Math.PI,
+            strength: 98,
+            pulseAmp: 0.24,
+            pulseFreq: 1.25,
+            pulsePhase: 0.2,
+          },
+          {
+            id: "l2-sluice",
+            name: "TURBO SLUICE",
+            type: "surge",
+            start: 0.29,
+            end: 0.44,
+            latMin: 0.0,
+            latMax: 0.95,
+            angleOffset: 0,
+            strength: 142,
+            pulseAmp: 0.25,
+            pulseFreq: 1.5,
+            pulsePhase: 1.4,
+          },
+          {
+            id: "l2-cross",
+            name: "CROSS-WASH",
+            type: "cross",
+            start: 0.49,
+            end: 0.65,
+            latMin: -0.95,
+            latMax: 0.95,
+            angleOffset: 1.15,
+            strength: 92,
+            pulseAmp: 0.28,
+            pulseFreq: 1.05,
+            pulsePhase: 2.0,
+          },
+          {
+            id: "l2-eddy",
+            name: "EDDY",
+            type: "eddy",
+            u: 0.72,
+            lat: -0.34,
+            radius: 58,
+            spin: 1,
+            inward: 0.14,
+            strength: 108,
+            pulseAmp: 0.24,
+            pulseFreq: 1.35,
+            pulsePhase: 2.8,
+          },
+          {
+            id: "l2-jet",
+            name: "FOUNDRY JET",
+            type: "tailwind",
+            start: 0.80,
+            end: 0.95,
+            latMin: -0.95,
+            latMax: 0.18,
+            angleOffset: 0,
+            strength: 118,
+            pulseAmp: 0.2,
+            pulseFreq: 1.15,
+            pulsePhase: 3.6,
+          },
+        ],
+      },
       islands: [
         {
           points: [
@@ -272,6 +412,14 @@
   let clouds = [];
   let seagulls = [];
   let onStateChange = null;
+  let onHudUpdate = null;
+  let player = null;
+  let hudEmitTimer = 0;
+  let currentField = null;
+  let optimalRoute = null;
+  let routeRecalcTimer = 0;
+  let showCurrentVectors = true;
+  let showOptimalRoute = true;
 
   // ==========================================================
   // Math & Spline Helpers
@@ -474,6 +622,28 @@
         span: 8 + rand() * 5,
         phase: rand() * Math.PI * 2,
       });
+    }
+
+    // Build water current vector field & compute initial optimal racing route
+    if (window.WaterCurrents) {
+      currentField = window.WaterCurrents.createField(cfg, trackSamples, trackLength, sampleTrack);
+      optimalRoute = currentField.computeOptimalRoute(0, {
+        boatSpeed: window.PlayerBoat ? window.PlayerBoat.PHYSICS.maxSpeed : 295,
+      });
+      routeRecalcTimer = 0;
+    } else {
+      currentField = null;
+      optimalRoute = null;
+    }
+
+    // Create/re-theme player racing boat and place it at the starting position
+    if (window.PlayerBoat) {
+      if (!player) {
+        player = window.PlayerBoat.createPlayer(cfg);
+      } else {
+        window.PlayerBoat.applyLevelTheme(player, cfg);
+      }
+      window.PlayerBoat.setStartPosition(player, cfg, sampleTrack, 0);
     }
   }
 
@@ -1103,9 +1273,12 @@
     const tw = cfg.trackWidth;
 
     racers.forEach((racer, idx) => {
+      // Slot 0 belongs to the live interactive player boat
+      if (idx === 0 && player && window.PlayerBoat) return;
+
       const row = Math.floor(idx / 2);
       const col = idx % 2 === 0 ? -1 : 1;
-      const u = (cfg.startU - 0.015 - row * 0.016 + 1) % 1;
+      const u = (cfg.startU - 0.018 - row * 0.018 + 1) % 1;
       const s = sampleTrack(u);
       const laneOffset = col * (tw * 0.22);
       const bob = Math.sin(t * 2.6 + idx * 1.1) * 1.6;
@@ -1484,8 +1657,20 @@
     drawDocks(cfg, t);
     drawIslands(cfg, t);
     drawRaceway(cfg, t);
+    if (currentField) {
+      currentField.renderCurrents(ctx, t, showCurrentVectors);
+      if (showOptimalRoute && optimalRoute) {
+        currentField.renderOptimalRoute(ctx, optimalRoute, t, player ? { x: player.x, y: player.y } : null);
+      }
+    }
     drawArcGates(cfg, t);
+    if (player && window.PlayerBoat) {
+      window.PlayerBoat.drawStartBox(ctx, player, t);
+    }
     drawStagedRacers(cfg, t);
+    if (player && window.PlayerBoat) {
+      window.PlayerBoat.render(ctx, player, cfg, t);
+    }
     drawStartFinishGate(cfg, t);
     drawRocks(cfg);
     drawGrandstands(cfg);
@@ -1501,10 +1686,63 @@
     if (!running) return;
     const dt = Math.min(0.05, Math.max(0, (now - lastTimestamp) / 1000));
     lastTimestamp = now;
-    if (!paused) elapsed += dt;
+    if (!paused) {
+      elapsed += dt;
+      if (currentField) {
+        currentField.updateStreamlines(dt, elapsed);
+        routeRecalcTimer += dt;
+        if (routeRecalcTimer >= 0.35) {
+          routeRecalcTimer = 0;
+          optimalRoute = currentField.computeOptimalRoute(elapsed, {
+            boatSpeed: window.PlayerBoat ? window.PlayerBoat.PHYSICS.maxSpeed : 295,
+          });
+        }
+      }
+      if (player && window.PlayerBoat) {
+        const cfg = ARENA_CONFIGS[activeLevelId];
+        window.PlayerBoat.update(player, dt, {
+          cfg,
+          trackSamples,
+          sampleTrackFn: sampleTrack,
+          currentField,
+          optimalRoute,
+          time: elapsed,
+        });
+      }
+      hudEmitTimer += dt;
+      if (onHudUpdate && hudEmitTimer >= 0.06) {
+        hudEmitTimer = 0;
+        onHudUpdate(getTelemetrySnapshot());
+      }
+    }
 
     render(dt);
     rafId = requestAnimationFrame(loop);
+  }
+
+  function getTelemetrySnapshot() {
+    const boat = player && window.PlayerBoat ? window.PlayerBoat.getHudTelemetry(player) : null;
+    const route = optimalRoute
+      ? {
+          optimalTime: Number(optimalRoute.optimalTime.toFixed(1)),
+          centerlineTime: Number(optimalRoute.centerlineTime.toFixed(1)),
+          timeSaved: Number(optimalRoute.timeSaved.toFixed(1)),
+          avgSpeedKnots: Math.round((optimalRoute.avgSpeed / 295) * 72),
+          alignment:
+            currentField && player
+              ? currentField.getRouteAlignment(optimalRoute, player.x, player.y)
+              : null,
+        }
+      : null;
+    return {
+      elapsed,
+      paused,
+      levelId: activeLevelId,
+      boat,
+      route,
+      showCurrentVectors,
+      showOptimalRoute,
+    };
   }
 
   function configureCanvasDimensions() {
@@ -1528,6 +1766,7 @@
     init(canvasEl, options = {}) {
       canvas = canvasEl;
       onStateChange = options.onStateChange || null;
+      onHudUpdate = options.onHudUpdate || null;
       configureCanvasDimensions();
       rebuildArena(options.levelId || 1);
       window.addEventListener("resize", () => {
@@ -1540,17 +1779,23 @@
 
     start(levelId) {
       if (levelId) rebuildArena(levelId);
+      elapsed = 0;
+      hudEmitTimer = 0;
       paused = false;
       running = true;
       lastTimestamp = performance.now();
       if (rafId) cancelAnimationFrame(rafId);
       rafId = requestAnimationFrame(loop);
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
       if (onStateChange) onStateChange({ running, paused, level: ARENA_CONFIGS[activeLevelId] });
     },
 
     stop() {
       running = false;
       paused = false;
+      if (player) {
+        player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
+      }
       if (rafId) {
         cancelAnimationFrame(rafId);
         rafId = null;
@@ -1560,6 +1805,8 @@
 
     setLevel(levelId) {
       rebuildArena(levelId);
+      elapsed = 0;
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
       if (!running) render(0);
       if (onStateChange) onStateChange({ running, paused, level: ARENA_CONFIGS[activeLevelId] });
     },
@@ -1567,8 +1814,73 @@
     togglePause() {
       if (!running) return false;
       paused = !paused;
+      if (paused && player) {
+        player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
+      }
       if (onStateChange) onStateChange({ running, paused, level: ARENA_CONFIGS[activeLevelId] });
       return paused;
+    },
+
+    setPlayerInput(action, active) {
+      if (!player || !player.input || !(action in player.input)) return;
+      player.input[action] = Boolean(active);
+    },
+
+    clearPlayerInput() {
+      if (!player) return;
+      player.input = { up: false, down: false, left: false, right: false, drift: false, boost: false };
+    },
+
+    resetPlayer() {
+      if (!player || !window.PlayerBoat) return;
+      window.PlayerBoat.setStartPosition(player, ARENA_CONFIGS[activeLevelId], sampleTrack, 0);
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+      if (!running || paused) render(0);
+    },
+
+    getPlayer() {
+      return player;
+    },
+
+    configurePlayerSprite(updates) {
+      if (!player || !window.PlayerBoat) return null;
+      const sprite = window.PlayerBoat.configureSprite(player, updates);
+      if (!running || paused) render(0);
+      return sprite;
+    },
+
+    getPlayerTelemetry() {
+      return getTelemetrySnapshot();
+    },
+
+    toggleCurrentVectors() {
+      showCurrentVectors = !showCurrentVectors;
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+      if (!running || paused) render(0);
+      return showCurrentVectors;
+    },
+
+    toggleOptimalRoute() {
+      showOptimalRoute = !showOptimalRoute;
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+      if (!running || paused) render(0);
+      return showOptimalRoute;
+    },
+
+    getOptimalRoute() {
+      return optimalRoute;
+    },
+
+    getCurrentField() {
+      return currentField;
+    },
+
+    isCurrentVectorsVisible() {
+      return showCurrentVectors;
+    },
+
+    isOptimalRouteVisible() {
+      return showOptimalRoute;
     },
 
     isRunning() {

@@ -70,6 +70,8 @@
     padChargeInstant: 20,
     wallBounce: 0.42,
     wallCurrentDrain: 6,
+    currentInfluence: 1.0, // full water-relative drift & boost influence
+    currentResponse: 8.5, // exponential blend rate when entering/exiting zones
   };
 
   function cloneSprite(overrides = {}) {
@@ -282,6 +284,19 @@
       wallCooldown: 0,
       hasMoved: false,
       time: 0,
+      effectiveCurrent: { x: 0, y: 0 },
+      currentFlow: {
+        x: 0,
+        y: 0,
+        speed: 0,
+        dirAngle: 0,
+        headingAlignment: 0,
+        trackAlignment: 0,
+        zoneName: "MAIN CHANNEL",
+        zoneType: "ambient",
+        tier: "CALM",
+        tierColor: "#7cc7d9",
+      },
       // Spawn snapshot (set by setStartPosition)
       spawn: { x: 0, y: 0, angle: 0, u: 0, laneOffset: 0 },
       // Configurable sprite properties + cached supersampled canvas
@@ -391,6 +406,19 @@
     player.padCooldown = 0;
     player.wallCooldown = 0;
     player.hasMoved = false;
+    player.effectiveCurrent = { x: 0, y: 0 };
+    player.currentFlow = {
+      x: 0,
+      y: 0,
+      speed: 0,
+      dirAngle: s.angle,
+      headingAlignment: 0,
+      trackAlignment: 0,
+      zoneName: "MAIN CHANNEL",
+      zoneType: "ambient",
+      tier: "CALM",
+      tierColor: "#7cc7d9",
+    };
     player.wakeTrail = [];
     player.particles = [];
     player.ripples = [];
@@ -420,8 +448,9 @@
 
   function update(player, dt, context) {
     if (!player || dt <= 0) return;
-    const { cfg, trackSamples, sampleTrackFn } = context;
+    const { cfg, trackSamples, sampleTrackFn, currentField, time } = context;
     const inp = player.input;
+    const simTime = typeof time === "number" ? time : player.time;
 
     player.time += dt;
     player.padCooldown = Math.max(0, player.padCooldown - dt);
@@ -435,14 +464,40 @@
     player.steer += (steerInput - player.steer) * Math.min(1, dt * 11);
     player.throttle += (throttleInput - player.throttle) * Math.min(1, dt * 9);
 
+    // Sample local water current vector field (spatial + temporal variations)
+    let rawCur = {
+      x: 0,
+      y: 0,
+      speed: 0,
+      dirAngle: player.angle,
+      alignment: 0,
+      zoneName: "CALM WATER",
+      zoneType: "ambient",
+      tier: "CALM",
+      tierColor: "#7cc7d9",
+    };
+    if (currentField && typeof currentField.sample === "function") {
+      rawCur = currentField.sample(player.x, player.y, simTime);
+    }
+
+    const blend = 1 - Math.exp(-PHYSICS.currentResponse * dt);
+    const inf = PHYSICS.currentInfluence;
+    player.effectiveCurrent.x += (rawCur.x * inf - player.effectiveCurrent.x) * blend;
+    player.effectiveCurrent.y += (rawCur.y * inf - player.effectiveCurrent.y) * blend;
+    const ecX = player.effectiveCurrent.x;
+    const ecY = player.effectiveCurrent.y;
+
     // Local forward & right basis vectors
     const fx = Math.cos(player.angle);
     const fy = Math.sin(player.angle);
     const rx = -fy;
     const ry = fx;
 
-    let fwd = player.vx * fx + player.vy * fy;
-    let lat = player.vx * rx + player.vy * ry;
+    // Water-relative velocity decomposition so current naturally pushes, slows, boosts & drifts boat
+    const relVx = player.vx - ecX;
+    const relVy = player.vy - ecY;
+    let fwd = relVx * fx + relVy * fy;
+    let lat = relVx * rx + relVy * ry;
 
     // Limp mode & boost gating
     player.limpMode = player.current <= 0.1;
@@ -507,11 +562,27 @@
       lat -= steerInput * Math.min(90, Math.abs(fwd) * 0.25) * dt * 2.2;
     }
 
-    player.vx = nfx * fwd + nrx * lat;
-    player.vy = nfy * fwd + nry * lat;
+    // Recombine water-relative velocity with water current advection
+    player.vx = nfx * fwd + nrx * lat + ecX;
+    player.vy = nfy * fwd + nry * lat + ecY;
     player.forwardSpeed = fwd;
     player.lateralSpeed = lat;
     player.speed = Math.hypot(player.vx, player.vy);
+
+    // Record live flow state for HUD telemetry and boat current-push indicator
+    const ecSpeed = Math.hypot(ecX, ecY);
+    player.currentFlow = {
+      x: ecX,
+      y: ecY,
+      speed: ecSpeed,
+      dirAngle: ecSpeed > 0.05 ? Math.atan2(ecY, ecX) : rawCur.dirAngle,
+      headingAlignment: ecSpeed > 1 ? (ecX * nfx + ecY * nfy) / ecSpeed : 0,
+      trackAlignment: rawCur.alignment || 0,
+      zoneName: rawCur.zoneName || "MAIN CHANNEL",
+      zoneType: rawCur.zoneType || "ambient",
+      tier: rawCur.tier || "CALM",
+      tierColor: rawCur.tierColor || "#7cc7d9",
+    };
 
     player.x += player.vx * dt;
     player.y += player.vy * dt;
@@ -1007,7 +1078,41 @@
     ctx.restore();
     ctx.restore();
 
-    // 5. Crisp P1 overhead micro-tag (fades out softly once moving so view stays clean)
+    // 5. Subtle live current-push vector arrow anchored around the boat when flow is active
+    if (player.currentFlow && player.currentFlow.speed > 26) {
+      const cf = player.currentFlow;
+      const pushLen = Math.min(34, 10 + cf.speed * 0.16);
+      const pushColor =
+        cf.zoneType === "headwind"
+          ? "#ff5a76"
+          : cf.zoneType === "cross"
+            ? "#ffb300"
+            : cf.zoneType === "eddy"
+              ? "#c084fc"
+              : "#4cff9f";
+
+      ctx.save();
+      ctx.translate(player.x, player.y + sp.bobOffset);
+      ctx.rotate(cf.dirAngle);
+      ctx.strokeStyle = pushColor;
+      ctx.fillStyle = pushColor;
+      ctx.globalAlpha = Math.min(0.85, 0.35 + cf.speed / 160);
+      ctx.lineWidth = 2.1;
+      ctx.beginPath();
+      ctx.moveTo(22, 0);
+      ctx.lineTo(22 + pushLen, 0);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(26 + pushLen, 0);
+      ctx.lineTo(19 + pushLen, -4);
+      ctx.lineTo(19 + pushLen, 4);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // 6. Crisp P1 overhead micro-tag (fades out softly once moving so view stays clean)
     if (!player.hasMoved) {
       const bob = Math.sin(t * 4) * 2;
       ctx.save();
@@ -1029,9 +1134,38 @@
   }
 
   function getHudTelemetry(player) {
-    if (!player) return { speedKnots: 0, currentPct: 100, animState: "idle", boosting: false, drifting: false };
+    if (!player) {
+      return {
+        speedKnots: 0,
+        currentPct: 100,
+        animState: "idle",
+        boosting: false,
+        drifting: false,
+        flow: null,
+      };
+    }
+    const cf = player.currentFlow || {
+      speed: 0,
+      dirAngle: 0,
+      headingAlignment: 0,
+      trackAlignment: 0,
+      zoneName: "MAIN CHANNEL",
+      zoneType: "ambient",
+      tier: "CALM",
+      tierColor: "#7cc7d9",
+    };
+    const flowKnots = Math.round((cf.speed / PHYSICS.maxSpeed) * 72);
+    const flowEffect =
+      cf.speed < 20
+        ? "CALM"
+        : cf.headingAlignment > 0.45
+          ? "WITH"
+          : cf.headingAlignment < -0.45
+            ? "AGAINST"
+            : "CROSS";
     return {
       speedKnots: Math.round((player.speed / PHYSICS.maxSpeed) * 72),
+      waterSpeedKnots: Math.round((Math.abs(player.forwardSpeed) / PHYSICS.maxSpeed) * 72),
       currentPct: Math.round(player.current),
       animState: player.sprite.animState,
       boosting: player.boosting,
@@ -1039,6 +1173,15 @@
       limpMode: player.limpMode,
       position: { x: Math.round(player.x), y: Math.round(player.y) },
       rotationDeg: Math.round(((player.angle * 180) / Math.PI + 360) % 360),
+      flow: {
+        knots: flowKnots,
+        dirDeg: Math.round(((cf.dirAngle * 180) / Math.PI + 360) % 360),
+        zoneName: cf.zoneName,
+        zoneType: cf.zoneType,
+        tier: cf.tier,
+        tierColor: cf.tierColor,
+        effect: flowEffect,
+      },
     };
   }
 
