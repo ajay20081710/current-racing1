@@ -104,6 +104,13 @@
   const gameParSilver = document.getElementById("gameParSilver");
   const gameParBronze = document.getElementById("gameParBronze");
   const hudCanvasDims = document.getElementById("hudCanvasDims");
+  const hudLap = document.getElementById("hudLap");
+  const hudCp = document.getElementById("hudCp");
+  const hudScore = document.getElementById("hudScore");
+  const hudProgressFill = document.getElementById("hudProgressFill");
+  const hudProgressNodes = document.getElementById("hudProgressNodes");
+  const hudSavedCp = document.getElementById("hudSavedCp");
+  const hudProgressPct = document.getElementById("hudProgressPct");
   const hudTimer = document.getElementById("hudTimer");
   const hudSpeed = document.getElementById("hudSpeed");
   const hudCurrentFill = document.getElementById("hudCurrentFill");
@@ -239,6 +246,37 @@
       }
     }
 
+    if (snap.progress) {
+      const pr = snap.progress;
+      if (hudLap) hudLap.textContent = `${pr.lap} / ${pr.totalLaps}`;
+      if (hudCp) hudCp.textContent = `${pr.checkpointsPassedLap} / ${pr.totalCheckpoints}`;
+      if (hudScore) hudScore.textContent = `${pr.score}`;
+      if (hudProgressFill) hudProgressFill.style.width = `${Math.round(pr.lapProgress * 100)}%`;
+      if (hudProgressPct) hudProgressPct.textContent = `${Math.round(pr.overallProgress * 100)}%`;
+      if (hudSavedCp) {
+        hudSavedCp.textContent = pr.latestCheckpoint ? `SAVED: CP ${pr.latestCheckpoint.number}` : "SAVED: START";
+      }
+      if (hudProgressNodes && Array.isArray(pr.gateStates)) {
+        if (hudProgressNodes.childElementCount !== pr.gateStates.length) {
+          hudProgressNodes.innerHTML = "";
+          pr.gateStates.forEach((g) => {
+            const dot = document.createElement("span");
+            dot.className = "cp-node";
+            dot.textContent = String(g.number);
+            hudProgressNodes.appendChild(dot);
+          });
+        }
+        pr.gateStates.forEach((g, idx) => {
+          const dot = hudProgressNodes.children[idx];
+          if (!dot) return;
+          dot.classList.toggle("is-passed", g.passed);
+          dot.classList.toggle("is-next", g.isNext);
+          dot.classList.toggle("is-saved", g.isSaved);
+          dot.textContent = g.passed && !g.isNext ? "✓" : String(g.number);
+        });
+      }
+    }
+
     if (!snap.boat) return;
     if (hudSpeed) hudSpeed.textContent = `${snap.boat.speedKnots} KTS`;
     if (hudCurrentVal) hudCurrentVal.textContent = `${snap.boat.currentPct}%`;
@@ -283,6 +321,38 @@
     }
   }
 
+  function handleGameEvent(evt) {
+    if (!evt) return;
+    if (evt.type === "collision") {
+      if (evt.kind === "arc") {
+        playUiTone(190, 0.22, "sawtooth", 0.08);
+        setTimeout(() => playUiTone(125, 0.16, "square", 0.05), 60);
+      } else if (evt.kind === "sprite") {
+        playUiTone(280, 0.09, "triangle", 0.065);
+      } else if (evt.kind === "obstacle") {
+        playUiTone(165, 0.11, "triangle", 0.07);
+      } else {
+        playUiTone(140, 0.07, "sine", 0.045);
+      }
+    } else if (evt.type === "checkpoint") {
+      playUiTone(evt.optimal ? 740 : 580, 0.09, "triangle", 0.06);
+      if (evt.optimal) setTimeout(() => playUiTone(980, 0.11, "sine", 0.055), 70);
+    } else if (evt.type === "lap") {
+      playUiTone(523, 0.09, "triangle", 0.06);
+      setTimeout(() => playUiTone(659, 0.1, "triangle", 0.06), 80);
+      setTimeout(() => playUiTone(784, 0.14, "sine", 0.065), 160);
+    } else if (evt.type === "finish") {
+      playUiTone(523, 0.11, "triangle", 0.07);
+      setTimeout(() => playUiTone(659, 0.11, "triangle", 0.07), 90);
+      setTimeout(() => playUiTone(784, 0.11, "triangle", 0.07), 180);
+      setTimeout(() => playUiTone(1046, 0.25, "sine", 0.075), 270);
+    } else if (evt.type === "chargePad") {
+      playUiTone(640, 0.08, "sine", 0.05);
+    } else if (evt.type === "respawn") {
+      playUiTone(420, 0.08, "triangle", 0.05);
+    }
+  }
+
   if (window.WaterArena && gameCanvas) {
     window.WaterArena.init(gameCanvas, {
       levelId: selectedLevel,
@@ -290,6 +360,7 @@
         if (inGameScreen) setPausedUI(paused);
       },
       onHudUpdate: updateHudFromTelemetry,
+      onEvent: handleGameEvent,
     });
     if (window.ResizeObserver && canvasStageWrap) {
       new ResizeObserver(fitCanvasStage).observe(canvasStageWrap);
@@ -492,8 +563,13 @@
         }
       } else if (e.key.toLowerCase() === "r") {
         if (window.WaterArena) {
-          window.WaterArena.resetPlayer();
-          playUiTone(480, 0.06, "triangle", 0.04);
+          if (e.shiftKey) {
+            window.WaterArena.fullRestart();
+            playUiTone(560, 0.08, "triangle", 0.05);
+          } else {
+            window.WaterArena.resetPlayer();
+            playUiTone(480, 0.06, "triangle", 0.04);
+          }
         }
       } else if (e.key.toLowerCase() === "v") {
         if (window.WaterArena) {

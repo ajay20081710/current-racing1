@@ -181,18 +181,22 @@
           <span class="hud-label">LAP</span>
           <strong id="hudLap">1 / 3</strong>
         </div>
+        <div class="hud-pill hud-pill--cp">
+          <span class="hud-label">CP</span>
+          <strong id="hudCp">0 / 6</strong>
+        </div>
         <div class="hud-pill">
           <span class="hud-label">TIME</span>
           <strong id="hudTimer">00:00.0</strong>
+        </div>
+        <div class="hud-pill hud-pill--score">
+          <span class="hud-label">SCORE</span>
+          <strong id="hudScore">0</strong>
         </div>
         <div class="hud-pill hud-pill--route" id="hudRoutePill" title="Optimal route estimated lap time & savings vs centerline">
           <span class="hud-label">OPT LAP</span>
           <strong id="hudOptLap">--.-s</strong>
           <span class="route-delta" id="hudRouteSave">(-0.0s)</span>
-        </div>
-        <div class="hud-pill hud-pill--dim">
-          <span class="hud-label">ARENA</span>
-          <strong id="hudCanvasDims">1280 × 720</strong>
         </div>
       </div>
 
@@ -215,6 +219,16 @@
         </button>
       </div>
     </header>
+
+    <div class="progress-strip" aria-label="Race checkpoint progress">
+      <div class="progress-strip__track">
+        <div class="progress-strip__fill" id="hudProgressFill" style="width: 0%"></div>
+        <div class="progress-strip__nodes" id="hudProgressNodes"></div>
+      </div>
+      <span class="progress-strip__meta" id="hudSavedCp">SAVED: START</span>
+      <span class="progress-strip__pct" id="hudProgressPct">0%</span>
+      <span class="progress-strip__dims hidden" id="hudCanvasDims">1280 × 720</span>
+    </div>
 
     <div class="canvas-stage-wrap">
       <div class="canvas-stage" id="canvasStage">
@@ -264,7 +278,7 @@
 
       <div class="arena-status-note">
         <span class="status-dot"></span>
-        <span id="hudPlayerState"><kbd>V</kbd> Flow · <kbd>O</kbd> Route · <kbd>SHIFT</kbd> Drift · <kbd>SPACE</kbd> Boost · <kbd>R</kbd> Reset</span>
+        <span id="hudPlayerState"><kbd>V</kbd> Flow · <kbd>O</kbd> Route · <kbd>R</kbd> Checkpoint · <kbd>SHIFT+R</kbd> Restart</span>
       </div>
     </footer>
   </section>
@@ -303,8 +317,12 @@
           <span class="control-keys"><kbd>Space</kbd> or <kbd>X</kbd></span>
         </div>
         <div class="control-row">
-          <span class="control-action">Respawn at Checkpoint</span>
-          <span class="control-keys"><kbd>R</kbd> <small>(+1.5s penalty)</small></span>
+          <span class="control-action">Respawn at Saved Checkpoint</span>
+          <span class="control-keys"><kbd>R</kbd></span>
+        </div>
+        <div class="control-row">
+          <span class="control-action">Full Race Restart</span>
+          <span class="control-keys"><kbd>Shift</kbd> + <kbd>R</kbd></span>
         </div>
         <div class="control-row">
           <span class="control-action">Toggle Current Vector Arrows</span>
@@ -368,6 +386,8 @@
   </div>
 
   <script src="currents.js"></script>
+  <script src="collisions.js"></script>
+  <script src="checkpoints.js"></script>
   <script src="player.js"></script>
   <script src="arena.js"></script>
   <script src="app.js"></script>

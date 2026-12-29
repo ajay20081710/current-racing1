@@ -282,6 +282,13 @@
       pulseFlash: 0,
       padCooldown: 0,
       wallCooldown: 0,
+      spriteCooldown: 0,
+      arcCooldown: 0,
+      hitFlash: 0,
+      invulnTimer: 0,
+      stallTimer: 0,
+      surgeTimer: 0,
+      lastCollisionType: null,
       hasMoved: false,
       time: 0,
       effectiveCurrent: { x: 0, y: 0 },
@@ -405,6 +412,13 @@
     player.pulseFlash = 0;
     player.padCooldown = 0;
     player.wallCooldown = 0;
+    player.spriteCooldown = 0;
+    player.arcCooldown = 0;
+    player.hitFlash = 0;
+    player.invulnTimer = 0;
+    player.stallTimer = 0;
+    player.surgeTimer = 0;
+    player.lastCollisionType = null;
     player.hasMoved = false;
     player.effectiveCurrent = { x: 0, y: 0 };
     player.currentFlow = {
@@ -448,18 +462,26 @@
 
   function update(player, dt, context) {
     if (!player || dt <= 0) return;
-    const { cfg, trackSamples, sampleTrackFn, currentField, time } = context;
+    const { cfg, trackSamples, sampleTrackFn, currentField, time, collisionsFx, obstacles, rivals, onEvent } = context;
     const inp = player.input;
     const simTime = typeof time === "number" ? time : player.time;
 
     player.time += dt;
     player.padCooldown = Math.max(0, player.padCooldown - dt);
     player.wallCooldown = Math.max(0, player.wallCooldown - dt);
+    player.spriteCooldown = Math.max(0, (player.spriteCooldown || 0) - dt);
+    player.arcCooldown = Math.max(0, (player.arcCooldown || 0) - dt);
     player.pulseFlash = Math.max(0, player.pulseFlash - dt * 2.6);
+    player.hitFlash = Math.max(0, (player.hitFlash || 0) - dt * 3.8);
+    player.invulnTimer = Math.max(0, (player.invulnTimer || 0) - dt);
+    player.stallTimer = Math.max(0, (player.stallTimer || 0) - dt);
+    player.surgeTimer = Math.max(0, (player.surgeTimer || 0) - dt);
 
     const steerInput = (inp.right ? 1 : 0) - (inp.left ? 1 : 0);
-    const throttleInput = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
-    if (steerInput !== 0 || throttleInput !== 0 || inp.boost) player.hasMoved = true;
+    const rawThrottle = (inp.up ? 1 : 0) - (inp.down ? 1 : 0);
+    const isStalled = player.stallTimer > 0;
+    const throttleInput = isStalled ? rawThrottle * 0.25 : rawThrottle;
+    if (steerInput !== 0 || rawThrottle !== 0 || inp.boost) player.hasMoved = true;
 
     player.steer += (steerInput - player.steer) * Math.min(1, dt * 11);
     player.throttle += (throttleInput - player.throttle) * Math.min(1, dt * 9);
@@ -519,12 +541,16 @@
     // Compute active top speed ceiling
     let maxFwd = PHYSICS.maxSpeed;
     if (player.limpMode) maxFwd *= PHYSICS.limpMultiplier;
+    if (isStalled) maxFwd *= 0.45;
     if (player.boosting) maxFwd *= PHYSICS.boostMultiplier;
+    if (player.surgeTimer > 0) maxFwd *= 1.18;
     if (player.inLiveLane) maxFwd *= 1.15;
 
     // Forward acceleration / braking / reverse
     if (player.boosting) {
       fwd += PHYSICS.accelRate * 1.55 * dt;
+    } else if (player.surgeTimer > 0 && throttleInput >= 0) {
+      fwd += PHYSICS.accelRate * 1.32 * dt;
     } else if (throttleInput > 0) {
       fwd += PHYSICS.accelRate * (player.limpMode ? 0.72 : 1) * dt;
     } else if (throttleInput < 0) {
@@ -587,7 +613,17 @@
     player.x += player.vx * dt;
     player.y += player.vy * dt;
 
-    // Keep boat cleanly inside track corridor + gentle buoy bounce
+    // Full sprite, arena boundary, obstacle & hazard collision detection + response effects
+    if (window.Collisions && collisionsFx) {
+      window.Collisions.resolveAll(
+        player,
+        { cfg, trackSamples, obstacles, rivals, time: simTime },
+        collisionsFx,
+        onEvent
+      );
+    }
+
+    // Track u checks for Charge Pads & Live Current Lane (plus fallback corridor clamp if Collisions absent)
     if (trackSamples && trackSamples.length && cfg) {
       let bestDistSq = Infinity;
       let bestIdx = 0;
@@ -612,38 +648,21 @@
       const relX = player.x - nearest.x;
       const relY = player.y - nearest.y;
       const signedDist = relX * nx + relY * ny;
-      const maxCorridor = cfg.trackWidth * 0.5 - player.sprite.hitboxRadius + 5;
 
-      if (Math.abs(signedDist) > maxCorridor) {
-        const sign = signedDist > 0 ? 1 : -1;
-        player.x = nearest.x + nx * sign * maxCorridor;
-        player.y = nearest.y + ny * sign * maxCorridor;
-
-        const vn = player.vx * nx + player.vy * ny;
-        if (vn * sign > 0) {
-          player.vx -= (1 + PHYSICS.wallBounce) * vn * nx;
-          player.vy -= (1 + PHYSICS.wallBounce) * vn * ny;
-          if (Math.abs(vn) > 70 && player.wallCooldown <= 0) {
-            player.wallCooldown = 0.45;
-            player.current = Math.max(0, player.current - PHYSICS.wallCurrentDrain);
-            for (let i = 0; i < 6; i++) {
-              spawnParticle(player, {
-                x: player.x + nx * sign * 8,
-                y: player.y + ny * sign * 8,
-                vx: -nx * sign * (40 + Math.random() * 70) + (Math.random() - 0.5) * 60,
-                vy: -ny * sign * (40 + Math.random() * 70) + (Math.random() - 0.5) * 60,
-                size: 2.5 + Math.random() * 3,
-                life: 0.35 + Math.random() * 0.2,
-                maxLife: 0.55,
-                color: "rgba(235, 252, 255, 0.9)",
-                type: "splash",
-              });
-            }
+      if (!window.Collisions || !collisionsFx) {
+        const maxCorridor = cfg.trackWidth * 0.5 - player.sprite.hitboxRadius + 5;
+        if (Math.abs(signedDist) > maxCorridor) {
+          const sign = signedDist > 0 ? 1 : -1;
+          player.x = nearest.x + nx * sign * maxCorridor;
+          player.y = nearest.y + ny * sign * maxCorridor;
+          const vn = player.vx * nx + player.vy * ny;
+          if (vn * sign > 0) {
+            player.vx -= (1 + PHYSICS.wallBounce) * vn * nx;
+            player.vy -= (1 + PHYSICS.wallBounce) * vn * ny;
           }
         }
       }
 
-      // Check track u for Charge Pads & Live Current Lane
       const totalSamples = trackSamples.length;
       const approxU = bestIdx / totalSamples;
       player.inLiveLane = false;
@@ -662,6 +681,10 @@
             player.padCooldown = 2.0;
             player.pulseFlash = 1.0;
             player.ripples.push({ x: player.x, y: player.y, r: 10, maxR: 54, alpha: 0.9, color: "#00e5ff" });
+            if (collisionsFx) {
+              collisionsFx.spawnPopup(player.x, player.y - 24, `CHARGE +${PHYSICS.padChargeInstant}%`, "#00e5ff", 0.85);
+            }
+            if (onEvent) onEvent({ type: "chargePad", gain: PHYSICS.padChargeInstant });
             break;
           }
         }
@@ -1053,6 +1076,50 @@
     ctx.drawImage(player.spriteCanvas, -destW / 2, -destH / 2, destW, destH);
     ctx.shadowBlur = 0;
 
+    // Collision / status feedback flashes directly on hull
+    if ((player.hitFlash || 0) > 0.05) {
+      ctx.strokeStyle = player.lastCollisionType === "arc" ? "#ff4d6d" : "#ffd166";
+      ctx.globalAlpha = Math.min(0.95, player.hitFlash);
+      ctx.lineWidth = 2.8;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, drawW * 0.56, drawH * 0.62, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if ((player.surgeTimer || 0) > 0) {
+      ctx.strokeStyle = "#4cff9f";
+      ctx.globalAlpha = 0.5 + 0.35 * Math.sin(t * 16);
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, drawW * 0.6, drawH * 0.66, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    if ((player.stallTimer || 0) > 0) {
+      ctx.strokeStyle = "#ff4d6d";
+      ctx.lineWidth = 2;
+      ctx.globalAlpha = 0.75 + Math.random() * 0.25;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 + t * 18;
+        const rr = drawH * (0.55 + Math.random() * 0.35);
+        const px = Math.cos(a) * rr * 1.45;
+        const py = Math.sin(a) * rr;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+    if ((player.invulnTimer || 0) > 0) {
+      ctx.strokeStyle = "rgba(0, 229, 255, 0.7)";
+      ctx.globalAlpha = 0.4 + 0.35 * Math.sin(t * 18);
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath();
+      ctx.arc(0, 0, drawW * 0.58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
     // Live animated hull capacitor bars (reflect current % 0..100)
     const chargeRatio = player.current / 100;
     const barColor = player.limpMode ? "#ff4d6d" : player.drifting ? "#4cff9f" : player.boosting ? "#ffffff" : "#7cf9ff";
@@ -1171,6 +1238,8 @@
       boosting: player.boosting,
       drifting: player.drifting,
       limpMode: player.limpMode,
+      stalling: (player.stallTimer || 0) > 0,
+      surging: (player.surgeTimer || 0) > 0,
       position: { x: Math.round(player.x), y: Math.round(player.y) },
       rotationDeg: Math.round(((player.angle * 180) / Math.PI + 360) % 360),
       flow: {

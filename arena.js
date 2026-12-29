@@ -413,6 +413,7 @@
   let seagulls = [];
   let onStateChange = null;
   let onHudUpdate = null;
+  let onGameEvent = null;
   let player = null;
   let hudEmitTimer = 0;
   let currentField = null;
@@ -420,6 +421,10 @@
   let routeRecalcTimer = 0;
   let showCurrentVectors = true;
   let showOptimalRoute = true;
+  let obstacles = null;
+  let collisionsFx = null;
+  let checkpointSystem = null;
+  let rivals = [];
 
   // ==========================================================
   // Math & Spline Helpers
@@ -644,6 +649,57 @@
         window.PlayerBoat.applyLevelTheme(player, cfg);
       }
       window.PlayerBoat.setStartPosition(player, cfg, sampleTrack, 0);
+    }
+
+    // Build dynamic rival hydro-craft sprites for live racing & sprite-to-sprite collisions
+    const tw = cfg.trackWidth;
+    rivals = [];
+    cfg.theme.racers.forEach((racer, idx) => {
+      if (idx === 0) return; // slot 0 is the player
+      const row = Math.floor(idx / 2);
+      const col = idx % 2 === 0 ? -1 : 1;
+      const startSlotU = (cfg.startU - 0.018 - row * 0.018 + 1) % 1;
+      const s = sampleTrack(startSlotU);
+      const laneOffset = col * (tw * 0.22);
+      rivals.push({
+        id: `rival-${idx}`,
+        name: racer.name,
+        color: racer.color,
+        trim: racer.trim,
+        u: startSlotU,
+        baseLane: laneOffset,
+        laneOffset,
+        speed: 195 + (idx % 3) * 16,
+        x: s.x + s.nx * laneOffset,
+        y: s.y + s.ny * laneOffset,
+        vx: 0,
+        vy: 0,
+        angle: s.angle,
+        width: 34,
+        height: 18,
+        hitboxRadius: 12,
+        hitFlash: 0,
+        knockOffset: 0,
+        phase: idx * 1.35,
+      });
+    });
+
+    // Build arena collision obstacles & VFX manager
+    if (window.Collisions) {
+      obstacles = window.Collisions.buildObstacles(cfg, sampleTrack, buoys);
+      collisionsFx = window.Collisions.createEffects();
+    } else {
+      obstacles = null;
+      collisionsFx = null;
+    }
+
+    // Build checkpoint gates & race progress tracker (restoring persisted latest checkpoint if present)
+    if (window.Checkpoints) {
+      checkpointSystem = window.Checkpoints.createSystem(cfg, sampleTrack, optimalRoute, {
+        restoreSaved: true,
+      });
+    } else {
+      checkpointSystem = null;
     }
   }
 
@@ -1128,12 +1184,12 @@
       ctx.restore();
     });
 
-    // Floating bobbing buoys
+    // Floating bobbing buoys (with springy bump displacement from collisions)
     for (const b of buoys) {
       const bob = Math.sin(t * 2.8 + b.phase) * 1.4;
       [
-        [b.ox, b.oy],
-        [b.ix, b.iy],
+        [b.ox + (b.pushOX || 0), b.oy + (b.pushOY || 0)],
+        [b.ix + (b.pushIX || 0), b.iy + (b.pushIY || 0)],
       ].forEach(([bx, by]) => {
         ctx.save();
         ctx.fillStyle = "rgba(0, 0, 0, 0.24)";
@@ -1268,28 +1324,60 @@
     ctx.restore();
   }
 
+  function updateRivals(dt, cfg, t) {
+    if (!rivals.length || trackLength <= 0) return;
+    const racing = Boolean(player && player.hasMoved);
+    const maxLat = cfg.trackWidth * 0.32;
+
+    for (const r of rivals) {
+      r.hitFlash = Math.max(0, (r.hitFlash || 0) - dt * 3.2);
+      r.knockOffset *= Math.exp(-3.5 * dt);
+
+      if (racing) {
+        // Sample water current influence on rival craft
+        const cur = currentField ? currentField.sample(r.x, r.y, t) : { alongTrack: 0 };
+        const effSpeed = Math.max(95, r.speed + (cur.alongTrack || 0) * 0.55);
+        r.u = (r.u + (effSpeed * dt) / trackLength) % 1;
+      }
+
+      const weave = racing ? Math.sin(t * 0.75 + r.phase) * 11 : 0;
+      const targetLane = Math.max(-maxLat, Math.min(maxLat, r.baseLane + weave + r.knockOffset));
+      r.laneOffset += (targetLane - r.laneOffset) * Math.min(1, dt * 4);
+
+      const s = sampleTrack(r.u);
+      const tx = s.x + s.nx * r.laneOffset;
+      const ty = s.y + s.ny * r.laneOffset;
+      if (dt > 0) {
+        r.vx = (tx - r.x) / dt;
+        r.vy = (ty - r.y) / dt;
+      }
+      r.x = tx;
+      r.y = ty;
+      r.angle = s.angle;
+    }
+  }
+
+  function updateBuoySprings(dt) {
+    const decay = Math.exp(-6 * dt);
+    for (const b of buoys) {
+      if (b.pushOX) b.pushOX *= decay;
+      if (b.pushOY) b.pushOY *= decay;
+      if (b.pushIX) b.pushIX *= decay;
+      if (b.pushIY) b.pushIY *= decay;
+    }
+  }
+
   function drawStagedRacers(cfg, t) {
-    const racers = cfg.theme.racers;
-    const tw = cfg.trackWidth;
-
-    racers.forEach((racer, idx) => {
-      // Slot 0 belongs to the live interactive player boat
-      if (idx === 0 && player && window.PlayerBoat) return;
-
-      const row = Math.floor(idx / 2);
-      const col = idx % 2 === 0 ? -1 : 1;
-      const u = (cfg.startU - 0.018 - row * 0.018 + 1) % 1;
-      const s = sampleTrack(u);
-      const laneOffset = col * (tw * 0.22);
-      const bob = Math.sin(t * 2.6 + idx * 1.1) * 1.6;
-      const x = s.x + s.nx * laneOffset;
-      const y = s.y + s.ny * laneOffset + bob;
+    rivals.forEach((r, idx) => {
+      const bob = Math.sin(t * 2.6 + idx * 1.1) * 1.4;
+      const x = r.x;
+      const y = r.y + bob;
 
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(s.angle);
+      ctx.rotate(r.angle);
 
-      // Gentle idle water ripple wake ring
+      // Gentle water ripple wake ring
       const rip = 0.5 + 0.5 * Math.sin(t * 3.2 + idx);
       ctx.strokeStyle = cfg.theme.foam;
       ctx.globalAlpha = 0.28 + rip * 0.22;
@@ -1310,9 +1398,9 @@
       ctx.fill();
 
       // Hydro-craft hull
-      ctx.shadowColor = racer.color;
+      ctx.shadowColor = r.color;
       ctx.shadowBlur = cfg.theme.isNight ? 14 : 6;
-      ctx.fillStyle = racer.color;
+      ctx.fillStyle = r.color;
       ctx.beginPath();
       ctx.moveTo(18, 0);
       ctx.quadraticCurveTo(6, -10, -14, -9);
@@ -1324,10 +1412,20 @@
       ctx.shadowBlur = 0;
 
       // Cockpit canopy
-      ctx.fillStyle = racer.trim;
+      ctx.fillStyle = r.trim;
       ctx.beginPath();
       ctx.ellipse(2, 0, 7, 3.6, 0, 0, Math.PI * 2);
       ctx.fill();
+
+      // Collision hit flash ring
+      if (r.hitFlash > 0.05) {
+        ctx.strokeStyle = "#ffd166";
+        ctx.globalAlpha = Math.min(1, r.hitFlash);
+        ctx.lineWidth = 2.6;
+        ctx.beginPath();
+        ctx.ellipse(0, 0, 21, 13, 0, 0, Math.PI * 2);
+        ctx.stroke();
+      }
 
       ctx.restore();
     });
@@ -1652,6 +1750,11 @@
     const cfg = ARENA_CONFIGS[activeLevelId];
     const t = elapsed;
 
+    ctx.save();
+    if (collisionsFx && (collisionsFx.shakeX || collisionsFx.shakeY)) {
+      ctx.translate(collisionsFx.shakeX, collisionsFx.shakeY);
+    }
+
     drawWaterBase(cfg, t);
     drawOuterBreakwater(cfg, t);
     drawDocks(cfg, t);
@@ -1663,6 +1766,9 @@
         currentField.renderOptimalRoute(ctx, optimalRoute, t, player ? { x: player.x, y: player.y } : null);
       }
     }
+    if (checkpointSystem) {
+      checkpointSystem.renderGates(ctx, t);
+    }
     drawArcGates(cfg, t);
     if (player && window.PlayerBoat) {
       window.PlayerBoat.drawStartBox(ctx, player, t);
@@ -1670,6 +1776,9 @@
     drawStagedRacers(cfg, t);
     if (player && window.PlayerBoat) {
       window.PlayerBoat.render(ctx, player, cfg, t);
+    }
+    if (collisionsFx) {
+      collisionsFx.renderWorld(ctx);
     }
     drawStartFinishGate(cfg, t);
     drawRocks(cfg);
@@ -1680,6 +1789,14 @@
     cfg.palms.forEach(([px, py, ps], idx) => drawPalmTree(px, py, ps, t, idx));
     drawFloodlights(cfg, t);
     drawCloudsAndBirds(cfg, dt, t);
+    ctx.restore();
+
+    if (collisionsFx) {
+      collisionsFx.renderOverlay(ctx, CANVAS_WIDTH, CANVAS_HEIGHT);
+    }
+    if (checkpointSystem) {
+      checkpointSystem.renderGuideAndBanner(ctx, t, player, CANVAS_WIDTH);
+    }
   }
 
   function loop(now) {
@@ -1688,6 +1805,7 @@
     lastTimestamp = now;
     if (!paused) {
       elapsed += dt;
+      const cfg = ARENA_CONFIGS[activeLevelId];
       if (currentField) {
         currentField.updateStreamlines(dt, elapsed);
         routeRecalcTimer += dt;
@@ -1698,8 +1816,9 @@
           });
         }
       }
+      updateRivals(dt, cfg, elapsed);
+      updateBuoySprings(dt);
       if (player && window.PlayerBoat) {
-        const cfg = ARENA_CONFIGS[activeLevelId];
         window.PlayerBoat.update(player, dt, {
           cfg,
           trackSamples,
@@ -1707,7 +1826,17 @@
           currentField,
           optimalRoute,
           time: elapsed,
+          collisionsFx,
+          obstacles,
+          rivals,
+          onEvent: onGameEvent,
         });
+      }
+      if (checkpointSystem && player) {
+        checkpointSystem.update(dt, player, elapsed, currentField, optimalRoute, collisionsFx, onGameEvent);
+      }
+      if (collisionsFx) {
+        collisionsFx.update(dt);
       }
       hudEmitTimer += dt;
       if (onHudUpdate && hudEmitTimer >= 0.06) {
@@ -1734,12 +1863,14 @@
               : null,
         }
       : null;
+    const progress = checkpointSystem ? checkpointSystem.getSnapshot() : null;
     return {
       elapsed,
       paused,
       levelId: activeLevelId,
       boat,
       route,
+      progress,
       showCurrentVectors,
       showOptimalRoute,
     };
@@ -1767,6 +1898,7 @@
       canvas = canvasEl;
       onStateChange = options.onStateChange || null;
       onHudUpdate = options.onHudUpdate || null;
+      onGameEvent = options.onEvent || null;
       configureCanvasDimensions();
       rebuildArena(options.levelId || 1);
       window.addEventListener("resize", () => {
@@ -1833,9 +1965,38 @@
 
     resetPlayer() {
       if (!player || !window.PlayerBoat) return;
-      window.PlayerBoat.setStartPosition(player, ARENA_CONFIGS[activeLevelId], sampleTrack, 0);
+      if (checkpointSystem) {
+        checkpointSystem.respawnPlayer(player, player.spawn, collisionsFx, onGameEvent);
+      } else {
+        window.PlayerBoat.setStartPosition(player, ARENA_CONFIGS[activeLevelId], sampleTrack, 0);
+      }
       if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
       if (!running || paused) render(0);
+    },
+
+    fullRestart() {
+      rebuildArena(activeLevelId);
+      if (checkpointSystem) checkpointSystem.resetRace(true);
+      if (collisionsFx) collisionsFx.clear();
+      elapsed = 0;
+      if (onHudUpdate) onHudUpdate(getTelemetrySnapshot());
+      if (!running || paused) render(0);
+    },
+
+    getObstacles() {
+      return obstacles;
+    },
+
+    getRivals() {
+      return rivals;
+    },
+
+    getCheckpointSystem() {
+      return checkpointSystem;
+    },
+
+    getCollisionsFx() {
+      return collisionsFx;
     },
 
     getPlayer() {

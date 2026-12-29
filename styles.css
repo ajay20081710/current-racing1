@@ -920,6 +920,111 @@ kbd {
   background: rgba(12, 34, 42, 0.88);
 }
 
+.hud-pill--cp {
+  border-color: rgba(0, 229, 255, 0.36);
+}
+
+.hud-pill--score {
+  border-color: rgba(255, 213, 107, 0.34);
+}
+
+.hud-pill--score strong {
+  color: #ffd56b;
+}
+
+/* Race Checkpoint Progress Strip */
+.progress-strip {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 5px 12px;
+  border-radius: 10px;
+  background: rgba(8, 18, 34, 0.72);
+  border: 1px solid rgba(110, 226, 255, 0.18);
+  flex-shrink: 0;
+}
+
+.progress-strip__track {
+  position: relative;
+  flex: 1;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+}
+
+.progress-strip__fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--cyan), #4cff9f 72%, #ffd56b);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.45);
+  transition: width 140ms ease;
+}
+
+.progress-strip__nodes {
+  position: absolute;
+  inset: -6px 4%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  pointer-events: none;
+}
+
+.cp-node {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-family: var(--font-display);
+  font-size: 9px;
+  font-weight: 800;
+  background: #0b1929;
+  border: 1.5px solid rgba(180, 224, 240, 0.35);
+  color: #9bb4cc;
+  transition: transform 160ms ease, border-color 160ms ease, background 160ms ease, color 160ms ease;
+}
+
+.cp-node.is-passed {
+  background: #0b3a2e;
+  border-color: var(--lime);
+  color: var(--lime);
+}
+
+.cp-node.is-next {
+  background: #00384e;
+  border-color: var(--cyan);
+  color: #ffffff;
+  transform: scale(1.18);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.72);
+}
+
+.cp-node.is-saved {
+  box-shadow: 0 0 0 2px rgba(255, 213, 107, 0.75);
+}
+
+.progress-strip__meta {
+  font-family: var(--font-display);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: #ffd56b;
+  white-space: nowrap;
+}
+
+.progress-strip__pct {
+  font-family: var(--font-display);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--cyan);
+  min-width: 34px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 .hud-label {
   font-family: var(--font-display);
   font-size: 10px;
